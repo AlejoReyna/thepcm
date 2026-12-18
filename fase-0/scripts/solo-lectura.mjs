@@ -1,9 +1,10 @@
 // Candados compartidos por detectar-permisos.mjs y probar-permisos.mjs.
 //
+// Los dos scripts solo existen para leer: `enviar` solo sabe mandar GET, en cualquier modo.
 // Modo producción solo lectura (`--produccion-solo-lectura`): usa la cuenta REAL de Bitso
 // (api.bitso.com) con una llave que solo tenga "Ver saldos" y "Ver información de la cuenta".
 //   - Solo existen llamadas GET. `enviar` se niega a mandar cualquier otro método, o un GET con
-//     cuerpo, antes de tocar la red.
+//     cuerpo, antes de tocar la red. Solo acepta https://api.bitso.com.
 //   - Antes de empezar avisa que va a usar la cuenta real y pregunta en la terminal. Solo sigue
 //     si la persona escribe "si". La pregunta va por /dev/tty: sin terminal, no corre.
 //   - Los scripts imprimen solo método, ruta, estado HTTP y código. Nunca saldos ni datos.
@@ -18,7 +19,8 @@ export const FLAG_PRODUCCION = "--produccion-solo-lectura";
 export const HOST_PRODUCCION = "api.bitso.com";
 export const URL_PRODUCCION = `https://${HOST_PRODUCCION}`;
 // Una sola lista fija de hosts de prueba para los scripts que aceptan producción.
-export const HOSTS_PRUEBA = ["api-sandbox.bitso.com", "stage.bitso.com", "api-stage.bitso.com"];
+// (El host viejo de sandbox redirige a api-stage.bitso.com; lo comprobó el evaluador el 18 dic 2026.)
+export const HOSTS_PRUEBA = ["api-stage.bitso.com", "stage.bitso.com"];
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 // Rutas de la API de Bitso como se mandan en una llamada: /api/v3/..., /api/v4/..., /rfq/v1/...
@@ -67,7 +69,7 @@ export function revisarServidor(base, { produccion }) {
   }
   if (!HOSTS_PRUEBA.includes(url.hostname) && !local) {
     throw new Error(
-      `El host ${url.hostname} no es el sandbox ni stage de Bitso. Este script no corre contra otro host.`,
+      `El host ${url.hostname} no es stage de Bitso. Este script no corre contra otro host.`,
     );
   }
   if (url.protocol !== "https:" && !local) throw new Error("Usa https.");
@@ -121,30 +123,21 @@ export function confirmarProduccion({ preguntar = preguntarEnTerminal } = {}) {
 }
 
 /**
- * Manda una llamada a Bitso. Único lugar de los scripts de lectura que llama a `fetch`.
- * En modo producción: solo GET, sin cuerpo, solo rutas de la API y sin seguir redirecciones.
+ * Manda una lectura a Bitso. Único lugar de los scripts de lectura que llama a `fetch`.
+ * Solo GET, en cualquier modo: sin cuerpo, solo rutas de la API, siempre al mismo servidor
+ * que `base` y sin seguir redirecciones (la firma no se manda a otro lado).
  */
-export async function enviar({ base, metodo, ruta, headers, cuerpo, produccion, fetchFn = fetch }) {
-  if (produccion) {
-    if (metodo !== "GET") {
-      throw new Error(`Modo producción solo lectura: no se manda ${String(metodo)} ${ruta}.`);
-    }
-    if (cuerpo) throw new Error(`Modo producción solo lectura: ${ruta} no puede llevar cuerpo.`);
-    if (!RUTA_VALIDA.test(ruta)) throw new Error(`Modo producción solo lectura: ruta no válida.`);
-    if (new URL(base + ruta).origin !== URL_PRODUCCION) {
-      throw new Error("Modo producción solo lectura: la llamada no va a api.bitso.com.");
-    }
-    return fetchFn(base + ruta, {
-      method: "GET",
-      headers,
-      redirect: "error", // si Bitso redirige, no se manda la firma a otro lado
-      signal: AbortSignal.timeout(20000),
-    });
+export async function enviar({ base, metodo = "GET", ruta, headers, cuerpo, fetchFn = fetch }) {
+  if (metodo !== "GET") throw new Error(`Solo lectura: no se manda ${String(metodo)} ${ruta}.`);
+  if (cuerpo) throw new Error(`Solo lectura: ${ruta} no puede llevar cuerpo.`);
+  if (!RUTA_VALIDA.test(ruta)) throw new Error("Solo lectura: ruta no válida.");
+  if (new URL(base + ruta).origin !== new URL(base).origin) {
+    throw new Error("Solo lectura: la llamada no va al servidor elegido.");
   }
   return fetchFn(base + ruta, {
-    method: metodo,
+    method: "GET",
     headers,
-    body: cuerpo || undefined,
+    redirect: "error",
     signal: AbortSignal.timeout(20000),
   });
 }

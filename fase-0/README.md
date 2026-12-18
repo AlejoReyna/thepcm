@@ -22,7 +22,7 @@ regla 7).
 | Archivo | Qué es |
 |---|---|
 | `correr-fase-0.sh` | Pide la llave de lectura, corre las dos pruebas y guarda los resultados en `resultados/`. |
-| `scripts/detectar-permisos.mjs` | Qué responde Bitso a cada permiso (solo lecturas). |
+| `scripts/detectar-permisos.mjs` | Qué responde Bitso a cada permiso. Solo lecturas GET, en cualquier modo. |
 | `scripts/probar-permisos.mjs` | Qué lecturas de historial acepta la llave (solo GET). |
 | `scripts/solo-lectura.mjs` | Los candados del modo producción, compartidos por los dos scripts. |
 | `scripts/probar-cotizaciones.mjs` | Cotizaciones de conversión (API v4). **Solo para stage y nadie lo corre por ahora:** la prueba pasó a la fase 3 (3.11). |
@@ -32,12 +32,13 @@ regla 7).
 `detectar-permisos.mjs` y `probar-permisos.mjs` aceptan `api.bitso.com` únicamente si se corren
 con `--produccion-solo-lectura`. Con ese modo:
 
-- Solo existen llamadas GET. El script se niega a mandar cualquier otro método, un GET con
-  cuerpo o una ruta que no sea de la API, y no sigue redirecciones.
+- Solo existen llamadas GET (en cualquier modo, no solo en este). El script se niega a mandar
+  cualquier otro método, un GET con cuerpo o una ruta que no sea de la API, y no sigue
+  redirecciones.
 - Antes de empezar avisa que va a usar tu cuenta real y que la llave debe tener solo Ver saldos
   y Ver información de la cuenta. Solo sigue si escribes `si` en la terminal. Sin terminal para
   preguntar, no corre.
-- No acepta `BITSO_PROBAR_ESCRITURA` ni otro servidor que no sea `https://api.bitso.com`.
+- No acepta otro servidor que no sea `https://api.bitso.com`.
 - Guarda solo método, ruta, estado HTTP y código.
 
 `correr-fase-0.sh` lo activa solo cuando eliges la opción 1. Como cada script pregunta por su
@@ -79,11 +80,11 @@ Si algo falla:
 
 - `0201`, `0207`, `0213` o `0215`: llave o secreto mal pegados, IP no permitida en la llave o
   nonce. Revisa y corre otra vez.
-- Si `detectar-permisos.mjs` imprime "permisos de más", la llave puede hacer órdenes o retiros:
-  bórrala en Bitso y crea otra con solo los dos permisos de lectura.
+- Si `detectar-permisos.mjs` dice "Una lectura de órdenes o retiros pasó", puede que la llave
+  tenga permisos de más. Si solo marcaste Ver saldos y Ver información de la cuenta, es un
+  resultado: anótalo y mándalo. Todavía no se sabe qué permiso piden esas lecturas.
 
-"Acciones de seguridad: sin probar" es normal: la API no tiene lecturas para ese permiso y en
-producción solo hay lecturas.
+El permiso de acciones de seguridad no se prueba: la API no tiene lecturas para él.
 
 ## Paso 4. Mandar los resultados
 

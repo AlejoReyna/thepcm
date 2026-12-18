@@ -11,7 +11,7 @@
 // Nunca imprime la llave, el secreto, saldos ni montos.
 //
 // Uso:
-//   export BITSO_BASE_URL=https://api-sandbox.bitso.com   # o https://stage.bitso.com
+//   export BITSO_BASE_URL=https://api-stage.bitso.com   # o https://stage.bitso.com
 //   export BITSO_API_KEY=...
 //   read -s BITSO_API_SECRET && export BITSO_API_SECRET
 //   node probar-cotizaciones.mjs              # fase 1
@@ -24,7 +24,7 @@ import crypto from "node:crypto";
 
 const KEY = process.env.BITSO_API_KEY || "";
 const SECRET = process.env.BITSO_API_SECRET || "";
-const BASE = (process.env.BITSO_BASE_URL || "https://api-sandbox.bitso.com").replace(/\/+$/, "");
+const BASE = (process.env.BITSO_BASE_URL || "https://api-stage.bitso.com").replace(/\/+$/, "");
 const DE = (process.env.BITSO_DE || "mxn").toLowerCase();
 const A = (process.env.BITSO_A || "btc").toLowerCase();
 const GASTAR = process.env.BITSO_GASTAR || "10";
@@ -44,7 +44,7 @@ try {
   process.exit(2);
 }
 // Esta prueba puede convertir dinero, así que solo corre contra hosts de pruebas. No hay forma de saltarse esto.
-const HOSTS_PRUEBA = ["api-sandbox.bitso.com", "stage.bitso.com", "sandbox.bitso.com"];
+const HOSTS_PRUEBA = ["api-stage.bitso.com", "stage.bitso.com"];
 if (!HOSTS_PRUEBA.includes(host) && !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) {
   console.error(`El host ${host} no es de pruebas. Esta prueba solo corre en: ${HOSTS_PRUEBA.join(", ")}.`);
   process.exit(2);

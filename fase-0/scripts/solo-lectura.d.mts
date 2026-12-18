@@ -14,10 +14,9 @@ export function confirmarProduccion(opciones?: {
 }): boolean;
 export function enviar(llamada: {
   base: string;
-  metodo: string;
+  metodo?: string;
   ruta: string;
   headers: Record<string, string>;
   cuerpo?: string;
-  produccion: boolean;
   fetchFn?: (url: string, init: Record<string, unknown>) => Promise<Response>;
 }): Promise<Response>;

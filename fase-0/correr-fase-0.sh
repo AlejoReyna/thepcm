@@ -3,7 +3,7 @@
 # resultados.
 #
 # - Decisión de Alexis (18 dic 2026): la fase 0 se hace con su cuenta real de Bitso y una llave
-#   con solo "Ver saldos" y "Ver información de la cuenta". No usa el sandbox.
+#   con solo "Ver saldos" y "Ver información de la cuenta". No usa el entorno de pruebas.
 # - Pide la llave en la terminal sin mostrarla. No se guarda en ningún archivo.
 # - Con la cuenta real, los scripts corren con --produccion-solo-lectura: solo llamadas GET, y
 #   cada script te pregunta en la terminal y solo sigue si escribes "si".
@@ -33,15 +33,13 @@ fi
 
 echo "¿Contra qué cuenta corro?"
 echo "  1) mi cuenta real de Bitso, solo lectura (api.bitso.com)"
-echo "  2) sandbox  (api-sandbox.bitso.com)"
-echo "  3) stage    (stage.bitso.com)"
-printf "Escribe 1, 2 o 3: "
+echo "  2) stage    (api-stage.bitso.com)"
+printf "Escribe 1 o 2: "
 read -r OPCION
 MODO=""
 case "$OPCION" in
   1) BASE="https://api.bitso.com"; MODO="--produccion-solo-lectura" ;;
-  2) BASE="https://api-sandbox.bitso.com" ;;
-  3) BASE="https://stage.bitso.com" ;;
+  2) BASE="https://api-stage.bitso.com" ;;
   *) BASE="${BITSO_BASE_URL_PRUEBA:-}" ;;
 esac
 if [ -z "$BASE" ]; then

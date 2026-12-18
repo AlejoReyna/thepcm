@@ -100,20 +100,10 @@ describe("fase-0 en modo producción solo lectura", () => {
     const fetchFn = vi.fn(ok);
     for (const metodo of ["POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS", "get", "Get", ""]) {
       await expect(
-        enviar({ base: PRODUCCION, metodo, ruta: RUTA, headers, produccion: true, fetchFn }),
+        enviar({ base: PRODUCCION, metodo, ruta: RUTA, headers, fetchFn }),
         metodo,
-      ).rejects.toThrow(/solo lectura/);
+      ).rejects.toThrow(/Solo lectura/);
     }
-    await expect(
-      enviar({
-        base: PRODUCCION,
-        metodo: undefined as never,
-        ruta: RUTA,
-        headers,
-        produccion: true,
-        fetchFn,
-      }),
-    ).rejects.toThrow(/solo lectura/);
     await expect(
       enviar({
         base: PRODUCCION,
@@ -121,7 +111,6 @@ describe("fase-0 en modo producción solo lectura", () => {
         ruta: RUTA,
         headers,
         cuerpo: "{}",
-        produccion: true,
         fetchFn,
       }),
     ).rejects.toThrow(/cuerpo/);
@@ -132,7 +121,6 @@ describe("fase-0 en modo producción solo lectura", () => {
       metodo: "GET",
       ruta: RUTA,
       headers,
-      produccion: true,
       fetchFn,
     });
     expect(fetchFn).toHaveBeenCalledTimes(1);
@@ -154,9 +142,9 @@ describe("fase-0 en modo producción solo lectura", () => {
       "/api/v3/x\n",
     ]) {
       await expect(
-        enviar({ base: PRODUCCION, metodo: "GET", ruta, headers, produccion: true, fetchFn }),
+        enviar({ base: PRODUCCION, metodo: "GET", ruta, headers, fetchFn }),
         ruta,
-      ).rejects.toThrow(/solo lectura/);
+      ).rejects.toThrow(/Solo lectura/);
     }
     expect(fetchFn).not.toHaveBeenCalled();
   });
@@ -172,7 +160,7 @@ describe("fase-0 en modo producción solo lectura", () => {
     expect(revisarServidor(PRODUCCION, { produccion: true }).host).toBe("api.bitso.com");
     for (const malo of [
       "https://stage.bitso.com",
-      "https://api-sandbox.bitso.com",
+      "https://api-stage.bitso.com",
       "http://api.bitso.com",
       "https://api.bitso.com:8443",
       "https://api.bitso.com/api",
@@ -218,7 +206,7 @@ describe("fase-0 en modo producción solo lectura", () => {
     }
     // Y la llamada de verdad, con su candado, vive en un solo lugar.
     const modulo = await readFile("fase-0/scripts/solo-lectura.mjs", "utf8");
-    expect(modulo.match(/\bfetchFn\s*\(/g)).toHaveLength(2);
+    expect(modulo.match(/\bfetchFn\s*\(/g)).toHaveLength(1);
   });
 
   it("el runner de fase-0 pide una sola llave, de lectura, y no corre cotizaciones", async () => {
@@ -301,14 +289,29 @@ describe("fase-0 en modo producción solo lectura", () => {
     });
   }
 
-  it("detectar-permisos en producción se niega a probar escrituras", async () => {
-    const r = await correr("detectar-permisos.mjs", [FLAG], {
-      BITSO_BASE_URL: PRODUCCION,
-      BITSO_PROBAR_ESCRITURA: "1",
-    });
-    expect(r.code).toBe(2);
-    expect(r.out).toMatch(/no se prueban escrituras/);
-    expect(r.out).not.toMatch(/FETCH-BLOQUEADO/);
+  it("los scripts de lectura no tienen ninguna escritura, en ningún modo", async () => {
+    for (const f of ["detectar-permisos.mjs", "probar-permisos.mjs", "solo-lectura.mjs"]) {
+      const text = await readFile(join("fase-0/scripts", f), "utf8");
+      expect(text, f).not.toMatch(
+        /BITSO_PROBAR_ESCRITURA|PRUEBAS_ESCRITURA|RETIRO_INVALIDO|OID_FALSO/,
+      );
+      expect(text, f).not.toMatch(/["'`](POST|PUT|PATCH|DELETE)["'`]/);
+      expect(text, f).not.toMatch(/phone_number|\/withdrawals["'`]/); // sin escritura a retiros ni a seguridad
+    }
+  });
+
+  it("enviar es solo GET también fuera de producción, y no cambia de servidor", async () => {
+    const fetchFn = vi.fn(ok);
+    for (const base of ["https://api-stage.bitso.com", "http://127.0.0.1:8799"]) {
+      for (const metodo of ["POST", "PUT", "DELETE", "PATCH"]) {
+        await expect(enviar({ base, metodo, ruta: RUTA, headers, fetchFn })).rejects.toThrow(
+          /Solo lectura/,
+        );
+      }
+    }
+    expect(fetchFn).not.toHaveBeenCalled();
+    await enviar({ base: "https://api-stage.bitso.com", ruta: RUTA, headers, fetchFn });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
   it("probar-cotizaciones sigue solo para stage: rechaza producción, con o sin la opción", async () => {
