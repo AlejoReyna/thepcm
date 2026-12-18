@@ -26,5 +26,20 @@
     "evals:llm": "node scripts/evals-llm.mjs eval",
     "evals:redteam": "node scripts/evals-llm.mjs redteam",
     "evals:view": "node scripts/evals-llm.mjs view"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@napi-rs/keyring": "2.1.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.19.3",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "tsx": "4.21.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vitest": "5.1.2"
   }
 }

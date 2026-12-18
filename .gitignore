@@ -5,3 +5,4 @@ fase-0/resultados/
 *.log
 .env
 .env.*
+evals/providers.local.yaml
