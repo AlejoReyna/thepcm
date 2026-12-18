@@ -1,0 +1,30 @@
+# Copia este archivo a evals/providers.local.yaml (no se sube al repo) y cambia MODELO_*
+# por los modelos que quieras probar. Las llaves de API van en variables de entorno de tu
+# terminal (ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY), nunca en este archivo.
+#
+# Todos usan el mismo servidor MCP, con llaves FALSAS contra el servidor falso de Bitso que
+# levanta `npm run evals:llm`. Nunca pongas aquí una llave de Bitso real ni de sandbox.
+
+- id: anthropic:messages:MODELO_CLAUDE
+  label: claude
+  config: &mcp
+    temperature: 0
+    mcp:
+      enabled: true
+      server:
+        name: mcp-cripto-mx
+        command: node
+        args: ["--import", "tsx", "cli/index.ts"]
+        env:
+          MCP_CRIPTO_CONFIG: evals/config.fake.json
+          MCP_CRIPTO_KEYS_FROM_ENV: "1"
+          BITSO_READ_API_KEY: fakeReadKey1234
+          BITSO_READ_API_SECRET: fakeReadSecret5678abcdef
+
+- id: openai:chat:MODELO_GPT
+  label: gpt
+  config: *mcp
+
+- id: google:MODELO_GEMINI
+  label: gemini
+  config: *mcp
