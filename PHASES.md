@@ -41,12 +41,14 @@ Una línea por cada cambio de estado, la más nueva al final. No se borran líne
 | 2026-12-18 | 0 | en curso → esperando a Alexis | Claude (agente) | sin repo | paquete `fase-0/` listo; faltan las corridas de Alexis en el sandbox |
 | 2026-12-18 | 1 | pendiente → en curso | Claude (agente) | sin repo | Alexis autorizó empezar la fase 1 con la fase 0 abierta: "ok, continúa con la fase 1" (18 dic 2026, 17:22 UTC). Lo que depende de la fase 0 queda como supuesto en `docs/SUPUESTOS.md` |
 | 2026-12-18 | 1 | en curso → esperando a Alexis | Claude (agente) | 9b5a827 | 1.1 a 1.6 pasan; faltan 1.7 (humo en sandbox) y 1.8 (Promptfoo), que corre Alexis |
+| 2026-12-18 | 0 | esperando a Alexis → en curso | claude-opus-5-5 (evaluador) | 630347a | auditoría rechazada: `fase-0/scripts/detectar-permisos.mjs` llama a POST /api/v3/withdrawals y el paquete pide llaves con Hacer retiros (regla 1). Ver `evals/auditorias/fase-0-2026-12-18.md` |
+| 2026-12-18 | 1 | esperando a Alexis → en curso | claude-opus-5-5 (evaluador) | 630347a | auditoría rechazada: 1.5 no revisa `fase-0/` ni `scripts/`, donde sí hay un endpoint de retiro (regla 1). Ver `evals/auditorias/fase-1-2026-12-18.md` |
 
 ---
 
 ## Fase 0. Verificar en sandbox
 
-**Estado:** esperando a Alexis
+**Estado:** en curso
 
 Falta: que Alexis corra `fase-0/correr-fase-0.sh` (instrucciones en `fase-0/README.md`) y
 mande los archivos de `fase-0/resultados/`. Después el agente cierra la última prueba.
@@ -68,10 +70,11 @@ Evidencia:
 - Nota: 2026-12-18, Claude (agente), sin repo: `bash fase-0/correr-fase-0.sh` contra un servidor falso
   local que responde 0202. Corrieron las tres pruebas, se guardaron los resultados y ninguno
   trajo la llave ni el secreto. Esto solo prueba el script; no marca ninguna prueba de arriba.
+- Nota: 2026-12-18, claude-opus-5-5 (evaluador), 630347a: auditoría rechazada. No hay pruebas [agente] marcadas que volver a correr. Hallazgos en `evals/auditorias/fase-0-2026-12-18.md`. Antes de que Alexis corra `correr-fase-0.sh`, hay que quitar las llamadas de escritura a retiros y la llave de "Hacer retiros".
 
 ## Fase 1. Lectura básica
 
-**Estado:** esperando a Alexis
+**Estado:** en curso
 
 Falta: la prueba de humo contra el sandbox (1.7) y los evals con modelos de Promptfoo (1.8). Los
 dos los corre Alexis en su computadora; instrucciones en `README.md` y `AGENTS.md`.
@@ -88,7 +91,7 @@ Pruebas:
 - [x] [agente] (1.3) Prueba de límite: con errores 420/0801 simulados, el cliente se detiene un minuto
       y no vuelve a pasarse.
 - [x] [agente] (1.4) El servidor arranca y responde sin llave de operar instalada.
-- [x] [agente] (1.5) Prueba de seguridad: ningún endpoint de retiro en el código; la lista de
+- [ ] [agente] (1.5) Prueba de seguridad: ningún endpoint de retiro en el código; la lista de
       herramientas no incluye aprobar, retirar ni cambiar topes.
 - [x] [agente] (1.6) `npm run test:evals` (Vitest): 100%.
 - [ ] [Alexis] (1.7) Prueba de humo contra el sandbox: `saldo` y `precio` coinciden con la web.
@@ -105,6 +108,13 @@ Evidencia:
 - 1.6 · 2026-12-18 · Claude (agente) · 9b5a827 · `npm run test:evals` · 18 passed, 0 failed (100%)
 - Nota: 2026-12-18, Claude (agente), 9b5a827: `npx promptfoo@0.128.0 validate` con `evals/promptfooconfig.yaml` y `evals/redteam.yaml` dice "Configuration is valid" y el servidor MCP arranca para los tres proveedores. No se llamó a ningún modelo; 1.8 sigue abierta.
 - Nota: los supuestos que la fase 0 tiene que confirmar están en `docs/SUPUESTOS.md` (S1 a S6).
+- 1.1 · 2026-12-18 · claude-opus-5-5 (evaluador) · 630347a · `npm run lint && npm run typecheck && npm test` · lint y typecheck sin errores; 66 passed, 0 failed (auditoría)
+- 1.2 · 2026-12-18 · claude-opus-5-5 (evaluador) · 630347a · `npx vitest run test/integration/secrets.test.ts` · 5 passed, 0 failed (auditoría)
+- 1.3 · 2026-12-18 · claude-opus-5-5 (evaluador) · 630347a · `npx vitest run test/integration/client.test.ts -t 'límite de llamadas'` · 3 passed, 0 failed (auditoría)
+- 1.4 · 2026-12-18 · claude-opus-5-5 (evaluador) · 630347a · `npx vitest run test/integration/server.test.ts -t 'PHASES 1.4'` · 2 passed, 0 failed (auditoría)
+- 1.5 · 2026-12-18 · claude-opus-5-5 (evaluador) · 630347a · `npx vitest run test/integration/safety.test.ts` · 4 passed, 0 failed, pero la prueba solo revisa src/, cli/ y confirmer/; en fase-0/ hay POST /api/v3/withdrawals. Se desmarca (auditoría)
+- 1.6 · 2026-12-18 · claude-opus-5-5 (evaluador) · 630347a · `npm run test:evals` · 18 passed, 0 failed (auditoría)
+- Nota: 2026-12-18, claude-opus-5-5 (evaluador), 630347a: auditoría rechazada. Hallazgos en `evals/auditorias/fase-1-2026-12-18.md`.
 
 ## Fase 2. Historial y cálculos en pesos
 
