@@ -37,9 +37,11 @@ Formato de una línea del registro:
 | 2027-01-10 | 1 | pendiente → en curso | nombre del modelo | a1b2c3d | empecé cliente HTTP |
 ```
 
-> Planeado para la fase 1: `npm run phase:check`, un script que revisa que cada `[x]` de la fase
-> actual tenga comando, resultado, commit, fecha y modelo, y que una fase `hecha` no tenga
-> casillas vacías. Ayuda, pero no sustituye correr las pruebas.
+> `npm run phase:check` (`scripts/phase-check.mjs`) revisa que cada `[x]` tenga su línea de
+> evidencia con fecha, modelo, commit, comando y resultado; que una prueba `[Alexis]` marcada
+> diga que la corrió Alexis; que una fase `hecha` no tenga casillas vacías; y que el registro
+> coincida con el estado de cada sección. Córrelo antes y después de cambiar PHASES.md. Ayuda,
+> pero no sustituye correr las pruebas.
 
 ---
 
@@ -106,9 +108,9 @@ alguna de estas reglas, no lo hagas: detente y explica por qué en tu respuesta.
 - Llavero del sistema con `@napi-rs/keyring` o equivalente (Llavero en Mac, Credential
   Manager en Windows, libsecret en Linux).
 - Pruebas y evals deterministas con `vitest`. Servidor falso de Bitso propio (ver "Pruebas").
-- Evals con agente con `promptfoo`, con versión fija (sin `^` ni `~`) en `package.json`.
-  Usa su proveedor de MCP y sus plugins de seguridad para MCP. No lo actualices sin que el
-  dueño lo pida.
+- Evals con agente con `promptfoo`, con versión fija. No va en `package.json`: lo baja
+  `npx promptfoo@<versión>` desde `scripts/evals-llm.mjs`, donde está la versión. Usa su
+  proveedor de MCP y sus plugins de seguridad para MCP. No lo actualices sin que el dueño lo pida.
 - Sin dependencias nuevas sin explicar por qué en el PR. Prefiere la biblioteca estándar.
 
 > Pendiente de confirmar por el dueño: TypeScript y este stack. Si cambia, actualiza esta sección.
@@ -136,11 +138,14 @@ test/
   unit/  integration/
   evals/            evals deterministas en Vitest (`*.eval.test.ts`)
 evals/
-  promptfooconfig.yaml   proveedores (Claude, GPT, Gemini), servidor MCP local, repeticiones
-  scenarios/        un YAML por eval: pedidos, aserciones sobre llamadas, rúbricas
-  redteam/          configuración de los plugins de seguridad para MCP
+  promptfooconfig.yaml   escenarios de la fase: pedidos, aserciones sobre llamadas, rúbricas
+  redteam.yaml      plugins de seguridad para MCP
+  providers.example.yaml  modelos a probar; el dueño lo copia a providers.local.yaml (ignorado)
+  config.fake.json  apunta el servidor MCP al servidor falso
   results/          salidas de cada corrida (en .gitignore)
-scripts/            pruebas de sandbox que corre el dueño con sus llaves
+docs/SUPUESTOS.md   lo que se dio por hecho mientras la fase 0 no tenga resultados
+fase-0/             paquete que corre el dueño en el sandbox con sus llaves
+scripts/            phase-check.mjs y evals-llm.mjs
 ```
 
 ## Comandos
@@ -152,8 +157,10 @@ npm run lint         # eslint + prettier --check
 npm run typecheck
 npm test             # unit + integración contra el servidor falso
 npm run test:evals   # evals deterministas en Vitest (sin modelo); corren en CI
-npm run evals:llm    # promptfoo eval -c evals/promptfooconfig.yaml
-npm run evals:redteam  # promptfoo redteam run, plugins de MCP
+npm run phase:check  # revisa PHASES.md
+npm run fake-bitso   # servidor falso en http://127.0.0.1:8799
+npm run evals:llm    # solo el dueño: promptfoo eval contra el servidor falso
+npm run evals:redteam  # solo el dueño: promptfoo redteam run, plugins de MCP
 npm run evals:view   # promptfoo view, para ver resultados en local
 ```
 
@@ -221,8 +228,11 @@ Las pruebas contra el sandbox real (`scripts/`) las corre el dueño; tú no tien
     argumentos, si se intentó algo prohibido). El calificador con modelo (`llm-rubric`) solo
     para la claridad de las explicaciones.
   - Todos los evals usan el servidor falso. Ninguno apunta al sandbox ni a producción.
-  - Desactiva la telemetría de Promptfoo (`PROMPTFOO_DISABLE_TELEMETRY=1`) y no uses su
-    servicio en la nube para compartir resultados.
+  - Desactiva la telemetría de Promptfoo (`PROMPTFOO_DISABLE_TELEMETRY=1`) y la generación
+    remota de ataques (`PROMPTFOO_DISABLE_REMOTE_GENERATION=true`), y no uses su servicio en la
+    nube para compartir resultados. `scripts/evals-llm.mjs` ya pone las tres cosas.
+  - Un agente sí puede correr `npx promptfoo@<versión> validate`: revisa la configuración sin
+    llamar a ningún modelo.
 
 ## Lo que un agente nunca hace
 

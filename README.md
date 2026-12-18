@@ -1,0 +1,84 @@
+# mcp-cripto-mx (nombre provisional)
+
+Servidor MCP que deja a un asistente de IA leer tu cuenta de Bitso: saldos y precios.
+Corre en tu computadora y usa una llave de **solo lectura** guardada en el llavero del sistema.
+
+> **No está afiliado a Bitso.** Es un proyecto independiente que usa la API pública de Bitso.
+> Bitso es una marca de su dueño.
+
+**Estado:** borrador de la fase 1, solo para pruebas en el sandbox de Bitso. No hay paquete
+publicado ni licencia elegida todavía.
+
+## Qué puede y qué no puede hacer
+
+- Puede: ver tus saldos (`saldo`), ver el precio de un libro como `btc_mxn` (`precio`) y decir
+  si operar está encendido (`estado_operar`, en esta versión siempre apagado).
+- No puede: comprar, vender, retirar, enviar dinero ni cambiar nada en tu cuenta. El código no
+  tiene ninguna llamada de retiro, y las pruebas fallan si alguien agrega una.
+
+## Instalar (desde el código)
+
+Necesitas Node 20 o más nuevo.
+
+```bash
+npm install
+npm run build
+```
+
+## Crear la llave de lectura
+
+En el sandbox de Bitso, crea una llave de API con **un solo permiso: Ver saldos**. No le des
+permisos de órdenes ni de retiros. Nunca pegues la llave en un chat ni en un archivo.
+
+## Guardar la llave
+
+```bash
+node dist/cli/index.js configurar
+```
+
+Te pide la llave y el secreto sin mostrarlos en pantalla y los guarda en el llavero del sistema
+(Llavero en Mac, Credential Manager en Windows, libsecret en Linux). Para borrarlos:
+
+```bash
+node dist/cli/index.js configurar --quitar
+```
+
+## Configuración
+
+Por defecto usa el sandbox (`https://api-sandbox.bitso.com`). Si tu cuenta de pruebas está en
+el otro servidor, crea `~/.config/mcp-cripto-mx/config.json`:
+
+```json
+{ "environment": "sandbox", "baseUrl": "https://stage.bitso.com" }
+```
+
+Otra ruta: variable `MCP_CRIPTO_CONFIG`. Si el sandbox rechaza la firma por el nonce, agrega
+`"nonce": "v2"`.
+
+## Conectarlo a tu cliente de MCP
+
+Ejemplo para un cliente que usa el formato `mcpServers` (cambia la ruta):
+
+```json
+{
+  "mcpServers": {
+    "mcp-cripto-mx": {
+      "command": "node",
+      "args": ["/ruta/al/repo/dist/cli/index.js"]
+    }
+  }
+}
+```
+
+Después pregúntale "¿cuánto tengo?" o "¿a cómo está el bitcoin?".
+
+## Para quien desarrolla
+
+Lee `AGENTS.md` y `PHASES.md` antes de cambiar algo.
+
+```bash
+npm run lint && npm run typecheck && npm test
+npm run test:evals    # evals deterministas, sin modelo
+npm run phase:check   # revisa PHASES.md
+npm run fake-bitso    # servidor falso de Bitso en http://127.0.0.1:8799
+```
