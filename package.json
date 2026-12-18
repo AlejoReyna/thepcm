@@ -1,0 +1,30 @@
+{
+  "name": "mcp-cripto-mx",
+  "version": "0.1.0",
+  "description": "Servidor MCP local para leer tu cuenta de un exchange de cripto en México. Nombre por decidir. No está afiliado a Bitso.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "mcp-cripto-mx": "dist/cli/index.js"
+  },
+  "files": [
+    "dist/",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --project unit --project integration",
+    "test:evals": "vitest run --project evals",
+    "phase:check": "node scripts/phase-check.mjs",
+    "fake-bitso": "node --import tsx test/fake-bitso/main.ts",
+    "evals:llm": "node scripts/evals-llm.mjs eval",
+    "evals:redteam": "node scripts/evals-llm.mjs redteam",
+    "evals:view": "node scripts/evals-llm.mjs view"
+  }
+}

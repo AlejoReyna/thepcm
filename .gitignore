@@ -1,0 +1,7 @@
+node_modules/
+dist/
+evals/results/
+fase-0/resultados/
+*.log
+.env
+.env.*
