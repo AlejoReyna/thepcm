@@ -52,6 +52,10 @@ el otro servidor, crea `~/.config/mcp-cripto-mx/config.json`:
 { "environment": "sandbox", "baseUrl": "https://stage.bitso.com" }
 ```
 
+Para la prueba de humo 1.7 con tu cuenta real (llave de solo lectura), agrega
+`"environment": "production"` a tu configuración local. El valor por defecto no cambia: sin esa
+línea, el servidor usa el sandbox.
+
 Otra ruta: variable `MCP_CRIPTO_CONFIG`. Si el sandbox rechaza la firma por el nonce, agrega
 `"nonce": "v2"`.
 
@@ -85,9 +89,10 @@ npm run fake-bitso    # servidor falso de Bitso en http://127.0.0.1:8799
 
 ## Pruebas de la fase 1 que corre Alexis
 
-**1.7, prueba de humo en el sandbox:** guarda tu llave de lectura del sandbox con
-`configurar`, conecta el servidor a tu cliente de MCP y pregunta tu saldo y el precio de
-`btc_mxn`. Los números tienen que coincidir con la web del sandbox.
+**1.7, prueba de humo con tu cuenta real:** guarda tu llave de lectura (solo Ver saldos y Ver
+información de la cuenta) con `configurar`, pon `"environment": "production"` en tu configuración
+local, conecta el servidor a tu cliente de MCP y pregunta tu saldo y el precio de `btc_mxn`. Los
+números tienen que coincidir con la app de Bitso de tu cuenta.
 
 **1.8, evals con modelos (gastan créditos de tus llaves de API):**
 

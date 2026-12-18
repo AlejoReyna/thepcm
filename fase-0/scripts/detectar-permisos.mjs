@@ -9,7 +9,11 @@
 // Imprime por llamada: método, ruta, estado HTTP y código de error. Nunca imprime la llave,
 // el secreto ni el contenido de las respuestas (saldos, órdenes, datos de la cuenta).
 //
-// Solo corre contra el sandbox o stage de Bitso. No hay forma de apuntarlo a producción.
+// Corre contra el sandbox o stage de Bitso. Contra producción (api.bitso.com) solo corre con
+// `--produccion-solo-lectura`, y solo después de que la persona escriba "si" en la terminal.
+// En ese modo solo existen llamadas GET: el script se niega a mandar cualquier otro método y
+// no acepta BITSO_PROBAR_ESCRITURA. La llave debe tener solo "Ver saldos" y "Ver información de
+// la cuenta". Solo Alexis lo corre así; un agente nunca (AGENTS.md, regla 7).
 //
 // Uso (una llave por corrida):
 //   export BITSO_API_KEY=...
@@ -17,6 +21,7 @@
 //   export BITSO_ETIQUETA="solo-lectura"         # opcional, para reconocer la corrida
 //   export BITSO_BASE_URL=https://api-sandbox.bitso.com   # opcional (es el valor por defecto)
 //   node detectar-permisos.mjs
+//   node detectar-permisos.mjs --produccion-solo-lectura   # cuenta real; el servidor es api.bitso.com
 //
 // Nivel 2, opcional: export BITSO_PROBAR_ESCRITURA=1 agrega tres llamadas a métodos de escritura
 // con datos inválidos a propósito (cancelar una orden que no existe, un retiro de 0 MXN a una
@@ -26,11 +31,22 @@
 // Requiere Node 18 o más nuevo. Sin dependencias.
 
 import crypto from "node:crypto";
+import {
+  FLAG_PRODUCCION,
+  URL_PRODUCCION,
+  confirmarProduccion,
+  enviar,
+  pedidoProduccion,
+  revisarServidor,
+} from "./solo-lectura.mjs";
 
 const KEY = process.env.BITSO_API_KEY || "";
 const SECRET = process.env.BITSO_API_SECRET || "";
 const ETIQUETA = (process.env.BITSO_ETIQUETA || "").slice(0, 40);
-const BASE = (process.env.BITSO_BASE_URL || "https://api-sandbox.bitso.com").replace(/\/+$/, "");
+const PRODUCCION = pedidoProduccion(process.argv);
+const BASE = (
+  process.env.BITSO_BASE_URL || (PRODUCCION ? URL_PRODUCCION : "https://api-sandbox.bitso.com")
+).replace(/\/+$/, "");
 const ESCRITURA = process.env.BITSO_PROBAR_ESCRITURA === "1";
 
 if (!KEY || !SECRET) {
@@ -38,23 +54,26 @@ if (!KEY || !SECRET) {
   process.exit(2);
 }
 
-// --- Solo hosts de prueba. Sin excepción para producción. ---
-const HOSTS_PERMITIDOS = new Set(["api-sandbox.bitso.com", "stage.bitso.com", "api-stage.bitso.com"]);
-let url;
+// --- Hosts: de prueba siempre; api.bitso.com solo con el modo producción solo lectura. ---
+let servidor;
 try {
-  url = new URL(BASE);
-} catch {
-  console.error("BITSO_BASE_URL no es una URL válida.");
+  servidor = revisarServidor(BASE, { produccion: PRODUCCION });
+} catch (e) {
+  console.error(e.message);
   process.exit(2);
 }
-const esLocal = url.hostname === "127.0.0.1" || url.hostname === "localhost"; // para probar el script con un servidor falso
-if (!HOSTS_PERMITIDOS.has(url.hostname) && !esLocal) {
-  console.error(`El host ${url.hostname} no es el sandbox ni stage de Bitso. Este script no corre contra otro host.`);
-  process.exit(2);
-}
-if (url.protocol !== "https:" && !esLocal) {
-  console.error("Usa https.");
-  process.exit(2);
+const url = { hostname: servidor.host };
+
+if (PRODUCCION) {
+  // En producción solo existen llamadas GET: no hay escrituras que activar.
+  if (ESCRITURA) {
+    console.error(`Con ${FLAG_PRODUCCION} no se prueban escrituras (BITSO_PROBAR_ESCRITURA). Quítalo y corre otra vez.`);
+    process.exit(2);
+  }
+  if (!confirmarProduccion()) {
+    console.error('No escribiste "si" (o no hay terminal para preguntar). No se llamó a Bitso.');
+    process.exit(2);
+  }
 }
 
 // Un id de orden que no puede existir: prefijo fijo + 16 caracteres al azar.
@@ -82,6 +101,9 @@ const PRUEBAS_ESCRITURA = [
 
 // Candados: si alguien edita las pruebas de escritura, el script se niega a mandarlas.
 function revisarCandados(metodo, ruta, cuerpo) {
+  if (PRODUCCION && metodo !== "GET") {
+    throw new Error(`Modo producción solo lectura: no se manda ${metodo} ${ruta}.`);
+  }
   if (metodo === "GET") return;
   if (metodo === "DELETE") {
     if (!ruta.startsWith("/api/v3/orders/permtest") || /\/all\b|[?&,]/.test(ruta)) throw new Error("DELETE no permitido: " + ruta);
@@ -149,7 +171,7 @@ async function probar([permiso, metodo, ruta, cuerpoObj, nombre]) {
   let codigo = "";
   let success;
   try {
-    const res = await fetch(BASE + ruta, { method: metodo, headers, body: cuerpo || undefined, signal: AbortSignal.timeout(20000) });
+    const res = await enviar({ base: BASE, metodo, ruta, headers, cuerpo, produccion: PRODUCCION });
     status = res.status;
     const texto = await res.text(); // se lee solo para sacar success y error.code; nunca se imprime
     try {
@@ -158,16 +180,19 @@ async function probar([permiso, metodo, ruta, cuerpoObj, nombre]) {
       codigo = json?.error?.code != null ? String(json.error.code) : "";
     } catch {}
   } catch (e) {
+    if (String(e?.message).startsWith("Modo producción solo lectura")) throw e; // un candado no es un error de red
     return { permiso, metodo, ruta, nombre, status: "red", codigo: "", veredicto: "SIN RESPUESTA" };
   }
   return { permiso, metodo, ruta, nombre, status, codigo, veredicto: interpretar(status, codigo, success) };
 }
 
 console.log(`Host: ${url.hostname}${ETIQUETA ? `   Llave: ${ETIQUETA}` : ""}`);
+if (PRODUCCION) console.log("Modo: producción, solo lectura (cuenta real; la persona escribió si).");
 console.log(ESCRITURA ? "Lecturas + escrituras inválidas a propósito." : "Solo lecturas (GET).");
 console.log("No se muestran llaves ni datos de la cuenta.\n");
 
-const pruebas = ESCRITURA ? [...PRUEBAS_LECTURA, ...PRUEBAS_ESCRITURA] : PRUEBAS_LECTURA;
+// En producción nunca se arma la lista de escrituras, aunque alguien cambie ESCRITURA arriba.
+const pruebas = ESCRITURA && !PRODUCCION ? [...PRUEBAS_LECTURA, ...PRUEBAS_ESCRITURA] : PRUEBAS_LECTURA;
 const resultados = [];
 let abortado = false;
 for (const p of pruebas) {
@@ -196,12 +221,20 @@ console.log("\nResumen por permiso");
 for (const p of PERMISOS) {
   const rs = resultados.filter((r) => r.permiso === p);
   let v;
-  if (!rs.length) v = abortado ? "no se probó (falló la autenticación)" : "sin probar (activa BITSO_PROBAR_ESCRITURA=1)";
+  if (!rs.length) v = abortado ? "no se probó (falló la autenticación)" : PRODUCCION ? "sin probar (en producción solo hay lecturas)" : "sin probar (activa BITSO_PROBAR_ESCRITURA=1)";
   else if (rs.some((r) => r.veredicto === "SIN PERMISO") && rs.some((r) => r.veredicto.startsWith("CON PERMISO"))) v = "MIXTO: las llamadas no coinciden, revisar cuál manda este permiso";
   else if (rs.some((r) => r.veredicto === "SIN PERMISO")) v = "no";
   else if (rs.some((r) => r.veredicto.startsWith("CON PERMISO"))) v = "sí";
   else v = "no concluyente";
   console.log(`  ${p.padEnd(30)} ${v}`);
+}
+
+if (PRODUCCION) {
+  // La llave debe ser solo de lectura. Si alguna lectura de órdenes o de retiros pasó, trae permisos de más.
+  const demas = resultados.filter((r) => ["Colocar órdenes", "Hacer retiros"].includes(r.permiso) && r.veredicto.startsWith("CON PERMISO"));
+  if (demas.length) {
+    console.log("\n¡ATENCIÓN! Esta llave parece tener permisos de más (órdenes o retiros). Bórrala en Bitso y crea otra con solo Ver saldos y Ver información de la cuenta.");
+  }
 }
 
 const auth = resultados.filter((r) => r.veredicto === "ERROR DE AUTENTICACIÓN");

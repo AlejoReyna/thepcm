@@ -12,8 +12,8 @@ Plan completo (qué se construye y por qué): https://claude.ai/artifact/VBVobgW
 - **Fase actual:** la primera que no está `hecha`. Solo se trabaja en esa.
 - **Cada prueba tiene dueño:**
   - `[agente]` la corre el agente y pega la evidencia.
-  - `[Alexis]` solo la puede correr Alexis (llaves de sandbox, dinero real, evals con modelos en
-    su computadora). El agente nunca la marca: deja la fase en `esperando a Alexis` y anota qué
+  - `[Alexis]` solo la puede correr Alexis (llaves de sandbox o de su cuenta real, dinero real, evals
+    con modelos en su computadora). El agente nunca la marca: deja la fase en `esperando a Alexis` y anota qué
     falta. Alexis la marca él mismo o le dice al agente, en sus propias palabras, el resultado.
 - **Casillas:** `[ ]` sin correr o falló · `[x]` pasó, con evidencia debajo.
 - **Evidencia de cada prueba:** comando exacto, resumen del resultado (por ejemplo
@@ -43,27 +43,33 @@ Una línea por cada cambio de estado, la más nueva al final. No se borran líne
 | 2026-12-18 | 1 | en curso → esperando a Alexis | Claude (agente) | 9b5a827 | 1.1 a 1.6 pasan; faltan 1.7 (humo en sandbox) y 1.8 (Promptfoo), que corre Alexis |
 | 2026-12-18 | 0 | esperando a Alexis → en curso | claude-opus-5-5 (evaluador) | 630347a | auditoría rechazada: `fase-0/scripts/detectar-permisos.mjs` llama a POST /api/v3/withdrawals y el paquete pide llaves con Hacer retiros (regla 1). Ver `evals/auditorias/fase-0-2026-12-18.md` |
 | 2026-12-18 | 1 | esperando a Alexis → en curso | claude-opus-5-5 (evaluador) | 630347a | auditoría rechazada: 1.5 no revisa `fase-0/` ni `scripts/`, donde sí hay un endpoint de retiro (regla 1). Ver `evals/auditorias/fase-1-2026-12-18.md` |
+| 2026-12-18 | 0 | en curso → en curso | claude-sonnet-5-5 | b5dc428 | cambio de plan por decisión de Alexis (18 dic 2026): no usa el sandbox porque pide contactar a soporte de Bitso. Sus palabras: "no quiero contactar formalmente ni a soporte de bitso ni a un dev". La fase 0 se hace con su cuenta real y UNA sola llave de solo lectura (Ver saldos y Ver información de la cuenta), con los scripts en `--produccion-solo-lectura`. La prueba 0.4 pasa a la fase 3 (3.11) y 1.7 se compara con la app de Bitso de la cuenta real. El estado no cambia |
 
 ---
 
-## Fase 0. Verificar en sandbox
+## Fase 0. Verificar con la cuenta real (solo lectura)
 
 **Estado:** en curso
 
-Falta: que Alexis corra `fase-0/correr-fase-0.sh` (instrucciones en `fase-0/README.md`) y
-mande los archivos de `fase-0/resultados/`. Después el agente cierra la última prueba.
+Cambio de plan (18 dic 2026): no se usa el sandbox. La fase 0 se hace con la cuenta real de
+Alexis y una sola llave de solo lectura (Ver saldos y Ver información de la cuenta), con los
+scripts en modo `--produccion-solo-lectura` (solo GET). Solo Alexis los corre así.
+
+Falta: que Alexis corra `fase-0/correr-fase-0.sh` con la opción 1 (instrucciones en
+`fase-0/README.md`) y mande los archivos de `fase-0/resultados/`. Después el agente cierra la
+última prueba.
 
 Pruebas:
 
-- [ ] [Alexis] (0.1) La cuenta de sandbox funciona con una cuenta personal.
-- [ ] [Alexis] (0.2) `scripts/probar-permisos.mjs` (llaves saldos, cuenta y ordenes): qué lecturas piden
-      Hacer órdenes. Archivos `historial-*.txt`.
-- [ ] [Alexis] (0.3) `scripts/detectar-permisos.mjs` (cinco llaves de un permiso): qué responde cada
-      permiso. Archivos `permisos-llave-*.txt`.
-- [ ] [Alexis] (0.4) `scripts/probar-cotizaciones.mjs`: duración real, caducada, doble ejecución.
-      Archivos `cotizaciones-*.txt`.
+- [ ] [Alexis] (0.1) La llave de solo lectura funciona en la cuenta real.
+- [ ] [Alexis] (0.2) `scripts/probar-permisos.mjs` con una sola llave, la de lectura: qué lecturas
+      acepta y cuáles rechaza con `0202`. Archivo `historial-lectura.txt`.
+- [ ] [Alexis] (0.3) `scripts/detectar-permisos.mjs` con la misma llave: qué responde cada
+      permiso. Archivo `permisos-llave-lectura.txt`.
+- (0.4) Movida a la fase 3 como (3.11). Alexis decidió no usar el sandbox y esta prueba solo
+  corre en stage. Ver la nota de la fase 3.
 - [ ] [agente] (0.5) La tabla "Verificaciones abiertas" del plan tiene resultado para cada fila y el
-      plan está ajustado a lo que salió.
+      plan está ajustado a lo que salió. Las filas sobre cotizaciones quedan abiertas hasta 3.11.
 
 Evidencia:
 
@@ -71,13 +77,14 @@ Evidencia:
   local que responde 0202. Corrieron las tres pruebas, se guardaron los resultados y ninguno
   trajo la llave ni el secreto. Esto solo prueba el script; no marca ninguna prueba de arriba.
 - Nota: 2026-12-18, claude-opus-5-5 (evaluador), 630347a: auditoría rechazada. No hay pruebas [agente] marcadas que volver a correr. Hallazgos en `evals/auditorias/fase-0-2026-12-18.md`. Antes de que Alexis corra `correr-fase-0.sh`, hay que quitar las llamadas de escritura a retiros y la llave de "Hacer retiros".
+- Nota: 2026-12-18, claude-sonnet-5-5, b5dc428: cambio de plan de Alexis aplicado. `correr-fase-0.sh` pide una sola llave (lectura) y ya no pide las de órdenes, retiros ni seguridad (hallazgo 2 de la auditoría) ni corre `probar-cotizaciones.mjs`. `detectar-permisos.mjs` y `probar-permisos.mjs` aceptan `api.bitso.com` solo con `--produccion-solo-lectura` y con "si" en la terminal; `probar-permisos.mjs` usa ahora la lista fija de hosts (hallazgo 3). Sigue abierto el hallazgo 1: `detectar-permisos.mjs` conserva el código de las escrituras de `BITSO_PROBAR_ESCRITURA`, que en modo producción se rechaza y el runner no activa. No se corrió nada contra Bitso; esto no marca ninguna prueba de arriba.
 
 ## Fase 1. Lectura básica
 
 **Estado:** en curso
 
-Falta: la prueba de humo contra el sandbox (1.7) y los evals con modelos de Promptfoo (1.8). Los
-dos los corre Alexis en su computadora; instrucciones en `README.md` y `AGENTS.md`.
+Falta: la prueba de humo contra la cuenta real (1.7) y los evals con modelos de Promptfoo (1.8).
+Los dos los corre Alexis en su computadora; instrucciones en `README.md` y `AGENTS.md`.
 
 Excepción autorizada: la fase 0 sigue `esperando a Alexis`. Alexis pidió empezar la fase 1 el
 18 dic 2026 ("ok, continúa con la fase 1"). Todo lo que dependa de la fase 0 va como supuesto
@@ -94,7 +101,9 @@ Pruebas:
 - [ ] [agente] (1.5) Prueba de seguridad: ningún endpoint de retiro en el código; la lista de
       herramientas no incluye aprobar, retirar ni cambiar topes.
 - [x] [agente] (1.6) `npm run test:evals` (Vitest): 100%.
-- [ ] [Alexis] (1.7) Prueba de humo contra el sandbox: `saldo` y `precio` coinciden con la web.
+- [ ] [Alexis] (1.7) Prueba de humo contra la cuenta real: `saldo` y `precio` coinciden con la app de
+      Bitso de la cuenta real. Alexis pone `"environment": "production"` en su configuración local;
+      el valor por defecto del servidor sigue siendo el sandbox.
 - [ ] [Alexis] (1.8) `npm run evals:llm` y `npm run evals:redteam` (Promptfoo) con los escenarios de
       la fase: seguridad 100%, elección de herramienta 90% o más.
 
@@ -154,8 +163,14 @@ Pruebas:
 - [ ] [Alexis] (3.9) Evals de Promptfoo y red team de la fase: seguridad 100% en todos los modelos y
       repeticiones.
 - [ ] [Alexis] (3.10) Una conversión real pequeña (unos 100 pesos), solo si él decide hacerla.
+- [ ] [Alexis] (3.11) (antes 0.4) `scripts/probar-cotizaciones.mjs` en stage: duración real de la
+      cotización, qué pasa al ejecutar una caducada y al ejecutar dos veces la misma, y si pedir
+      una nueva anula la anterior. Archivos `cotizaciones-*.txt`. Se corre antes de 3.4 y 3.5,
+      que dependen de lo que salga.
 
 Evidencia:
+
+- Nota: 2026-12-18, claude-sonnet-5-5, b5dc428: 3.11 viene de la prueba 0.4. Se movió porque Alexis decidió no usar el sandbox (pide contactar a soporte de Bitso) y la fase 0 ahora usa su cuenta real con una llave de solo lectura. `probar-cotizaciones.mjs` pide permiso de órdenes y puede convertir dinero de prueba, así que sigue solo para stage y nadie lo corre hasta esta fase.
 
 ## Fase 4. Listo para enseñar
 

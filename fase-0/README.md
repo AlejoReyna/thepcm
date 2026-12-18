@@ -1,62 +1,64 @@
-# Fase 0: verificar en el sandbox de Bitso
+# Fase 0: verificar con tu cuenta real de Bitso, solo lectura
 
-Esta fase contesta, con el sandbox de Bitso, lo que la documentación no dice:
+Cambio de plan (18 dic 2026): Alexis decidió no usar el sandbox, porque pide contactar a soporte
+de Bitso ("no quiero contactar formalmente ni a soporte de bitso ni a un dev"). La fase 0 se hace
+con su cuenta real y **una sola llave de solo lectura** (Ver saldos y Ver información de la
+cuenta). Esta fase contesta lo que la documentación no dice:
 
-1. Qué permiso pide cada lectura (saldo, cuenta, trades, órdenes, ledger, depósitos, retiros).
-2. Si se puede saber desde la API qué permisos tiene una llave (para que el asistente se niegue a
-   arrancar con una llave que pueda retirar).
-3. Cómo se portan las cotizaciones de conversión: cuánto duran, qué pasa al ejecutar una
-   caducada, si pedir una nueva anula la anterior y qué pasa si ejecutas dos veces la misma.
+1. Qué lecturas acepta una llave de solo lectura (saldo, cuenta, trades, órdenes, ledger,
+   depósitos, retiros) y cuáles rechaza con `0202`.
+2. Qué responde Bitso a cada permiso, para que el asistente se niegue a arrancar con una llave que
+   pueda hacer más de lo que debe.
 
-Todo corre en tu computadora. Las llaves no se mandan por el chat ni se guardan en ningún
-archivo: el script las pide en la terminal sin mostrarlas y las olvida al terminar cada una.
-Los resultados solo traen rutas, estados HTTP, códigos de error y tiempos.
+Todo corre en tu computadora. La llave no se manda por el chat ni se guarda en ningún archivo: el
+script la pide en la terminal sin mostrarla y la olvida al terminar. Los resultados solo traen
+método, ruta, estado HTTP y código de error; nunca saldos ni datos de tu cuenta.
+
+**Solo Alexis corre esto contra su cuenta real.** Un agente no lo corre nunca (`AGENTS.md`,
+regla 7).
 
 ## Qué hay en esta carpeta
 
 | Archivo | Qué es |
 |---|---|
-| `correr-fase-0.sh` | Corre todo en orden y guarda los resultados en `resultados/`. |
+| `correr-fase-0.sh` | Pide la llave de lectura, corre las dos pruebas y guarda los resultados en `resultados/`. |
 | `scripts/detectar-permisos.mjs` | Qué responde Bitso a cada permiso (solo lecturas). |
-| `scripts/probar-permisos.mjs` | Qué lecturas de historial acepta cada llave (solo GET). |
-| `scripts/probar-cotizaciones.mjs` | Cómo se portan las cotizaciones de conversión v4. |
+| `scripts/probar-permisos.mjs` | Qué lecturas de historial acepta la llave (solo GET). |
+| `scripts/solo-lectura.mjs` | Los candados del modo producción, compartidos por los dos scripts. |
+| `scripts/probar-cotizaciones.mjs` | Cotizaciones de conversión (API v4). **Solo para stage y nadie lo corre por ahora:** la prueba pasó a la fase 3 (3.11). |
 
-Los tres scripts son copias sin cambios de los de `bitso-pruebas/`. Cada uno se niega a correr
-contra cualquier servidor que no sea de pruebas.
+## El modo producción solo lectura
+
+`detectar-permisos.mjs` y `probar-permisos.mjs` aceptan `api.bitso.com` únicamente si se corren
+con `--produccion-solo-lectura`. Con ese modo:
+
+- Solo existen llamadas GET. El script se niega a mandar cualquier otro método, un GET con
+  cuerpo o una ruta que no sea de la API, y no sigue redirecciones.
+- Antes de empezar avisa que va a usar tu cuenta real y que la llave debe tener solo Ver saldos
+  y Ver información de la cuenta. Solo sigue si escribes `si` en la terminal. Sin terminal para
+  preguntar, no corre.
+- No acepta `BITSO_PROBAR_ESCRITURA` ni otro servidor que no sea `https://api.bitso.com`.
+- Guarda solo método, ruta, estado HTTP y código.
+
+`correr-fase-0.sh` lo activa solo cuando eliges la opción 1. Como cada script pregunta por su
+cuenta, vas a escribir `si` dos veces.
 
 ## Paso 1. Node
 
 Necesitas Node 18 o más nuevo (`node --version`). No hay nada que instalar con npm.
 
-## Paso 2. Cuenta en el sandbox
+## Paso 2. Una llave de solo lectura
 
-1. Crea una cuenta en el entorno de pruebas de Bitso. Hay dos y una cuenta de uno no sirve en el
-   otro: **sandbox** (`sandbox.bitso.com`, API en `api-sandbox.bitso.com`) o **stage**
-   (`stage.bitso.com`). Usa el que te deje registrarte y recuerda cuál fue.
-2. En pruebas no llegan SMS. La verificación de teléfono se pide por correo al soporte de
-   desarrolladores de Bitso.
-3. Para la prueba de cotizaciones la cuenta necesita pesos de prueba. Si sale el código `0379`
-   (saldo insuficiente), pídele saldo de prueba al mismo soporte.
+En tu cuenta de Bitso crea **una** llave de API con **solo** estos dos permisos:
 
-## Paso 3. Cinco llaves, un permiso cada una
-
-En la cuenta del sandbox crea estas llaves. Un permiso por llave deja ver directo qué abre cada
-permiso.
-
-| Nombre | Único permiso marcado |
+| Nombre | Permisos marcados |
 |---|---|
-| `saldos` | Ver saldos (View balances) |
-| `cuenta` | Ver información de la cuenta (View account information) |
-| `ordenes` | Hacer órdenes (Place orders) |
-| `retiros` | Hacer retiros (Make withdrawals) |
-| `seguridad` | Acciones de seguridad (Perform security actions) |
+| `lectura` | Ver saldos (View balances) y Ver información de la cuenta (View account information) |
 
-Las llaves de retiros y seguridad existen solo para ver cómo las reconoce Bitso; el asistente
-nunca usará una así. Con ellas el script solo hace lecturas. Si alguna no te deja crearse, sáltala.
+No marques órdenes, retiros ni acciones de seguridad. Si puedes, limita la llave a tu IP. Ten el
+secreto a la mano: Bitso lo muestra una sola vez.
 
-Ten el secreto de cada una a la mano: Bitso lo muestra una sola vez.
-
-## Paso 4. Correr la fase
+## Paso 3. Correr la fase
 
 ```bash
 cd fase-0
@@ -65,33 +67,29 @@ bash correr-fase-0.sh
 
 El script:
 
-1. Pregunta si tu cuenta es de sandbox o de stage.
-2. Pide cada llave y su secreto, en el orden de la tabla. No se ven al pegarlos. Enter vacío salta
-   esa llave.
-3. Con cada llave detecta sus permisos. Con `saldos`, `cuenta` y `ordenes` también prueba las
-   lecturas de historial.
-4. Con `ordenes` prueba las cotizaciones sin convertir nada (unos 35 segundos) y luego te pregunta
-   si hace **una conversión de 10 pesos de prueba a BTC**. Es dinero de prueba del sandbox, pero sí
-   convierte. Escribe `si` para hacerla o Enter para saltarla. Sin ella no se sabe por qué estados
-   pasa una conversión ni qué pasa al ejecutar dos veces la misma.
+1. Pregunta contra qué cuenta corre. Elige `1` (tu cuenta real, solo lectura).
+2. Pide la llave y su secreto. No se ven al pegarlos.
+3. Corre `detectar-permisos.mjs` y `probar-permisos.mjs` con esa llave. Cada uno te avisa y te
+   pide escribir `si`.
 
-Tarda un par de minutos. Si un resultado trajera por error la llave o el secreto, el script lo
+Tarda menos de un minuto. Si un resultado trajera por error la llave o el secreto, el script lo
 borra y te avisa.
 
 Si algo falla:
 
-- `0201`, `0207`, `0213` o `0215`: llave o secreto mal pegados, servidor equivocado (sandbox contra
-  stage), IP no permitida en la llave o nonce. Revisa y corre otra vez.
-- `0206` o `0207` con el nonce en las cotizaciones: corre `export BITSO_NONCE=v1` y vuelve a correr.
-- Monto mínimo en la conversión: corre `export BITSO_GASTAR=20` (o un poco más) y repite.
+- `0201`, `0207`, `0213` o `0215`: llave o secreto mal pegados, IP no permitida en la llave o
+  nonce. Revisa y corre otra vez.
+- Si `detectar-permisos.mjs` imprime "permisos de más", la llave puede hacer órdenes o retiros:
+  bórrala en Bitso y crea otra con solo los dos permisos de lectura.
 
-"Acciones de seguridad: sin probar" es normal: la API no tiene lecturas para ese permiso y las
-pruebas de escritura quedan fuera de esta fase.
+"Acciones de seguridad: sin probar" es normal: la API no tiene lecturas para ese permiso y en
+producción solo hay lecturas.
 
-## Paso 5. Mandar los resultados
+## Paso 4. Mandar los resultados
 
-1. Abre los archivos de `resultados/` y revisa que solo tengan rutas, estados, códigos y tiempos.
+1. Abre los archivos de `resultados/` (`permisos-llave-lectura.txt` y `historial-lectura.txt`) y
+   revisa que solo tengan métodos, rutas, estados HTTP y códigos.
 2. Mándalos en el chat del proyecto. Son texto y se pueden compartir.
-3. Borra las cinco llaves de prueba en el sandbox.
+3. Si no vas a usar esa llave para la prueba 1.7, bórrala en Bitso.
 
 Con eso marco tus pruebas de la fase 0 en `PHASES.md` y ajusto el plan a lo que salga.

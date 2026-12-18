@@ -1,9 +1,18 @@
 #!/usr/bin/env bash
-# Fase 0: corre las tres pruebas del sandbox de Bitso en orden y guarda los resultados.
+# Fase 0: corre las pruebas de permisos de Bitso con UNA sola llave de solo lectura y guarda los
+# resultados.
 #
-# - Pide cada llave en la terminal sin mostrarla. No se guarda en ningún archivo.
-# - Solo corre contra el sandbox o stage de Bitso (los scripts se niegan a otro host).
-# - Los resultados quedan en ./resultados y no traen llaves, secretos, saldos ni montos.
+# - Decisión de Alexis (18 dic 2026): la fase 0 se hace con su cuenta real de Bitso y una llave
+#   con solo "Ver saldos" y "Ver información de la cuenta". No usa el sandbox.
+# - Pide la llave en la terminal sin mostrarla. No se guarda en ningún archivo.
+# - Con la cuenta real, los scripts corren con --produccion-solo-lectura: solo llamadas GET, y
+#   cada script te pregunta en la terminal y solo sigue si escribes "si".
+# - No pide llaves de órdenes, retiros ni seguridad, y no corre probar-cotizaciones.mjs (esa
+#   prueba pasó a la fase 3 y es solo para stage).
+# - Los resultados quedan en ./resultados: solo método, ruta, estado HTTP y código. Sin llaves,
+#   secretos, saldos ni datos de la cuenta.
+#
+# Solo lo corre Alexis. Un agente no corre este archivo contra la cuenta real (AGENTS.md, regla 7).
 #
 # Uso:  bash correr-fase-0.sh
 
@@ -22,14 +31,17 @@ if [ "$NODE_MAYOR" -lt 18 ]; then
   exit 1
 fi
 
-echo "¿En qué servidor de pruebas creaste la cuenta?"
-echo "  1) sandbox  (api-sandbox.bitso.com)"
-echo "  2) stage    (stage.bitso.com)"
-printf "Escribe 1 o 2: "
+echo "¿Contra qué cuenta corro?"
+echo "  1) mi cuenta real de Bitso, solo lectura (api.bitso.com)"
+echo "  2) sandbox  (api-sandbox.bitso.com)"
+echo "  3) stage    (stage.bitso.com)"
+printf "Escribe 1, 2 o 3: "
 read -r OPCION
+MODO=""
 case "$OPCION" in
-  1) BASE="https://api-sandbox.bitso.com" ;;
-  2) BASE="https://stage.bitso.com" ;;
+  1) BASE="https://api.bitso.com"; MODO="--produccion-solo-lectura" ;;
+  2) BASE="https://api-sandbox.bitso.com" ;;
+  3) BASE="https://stage.bitso.com" ;;
   *) BASE="${BITSO_BASE_URL_PRUEBA:-}" ;;
 esac
 if [ -z "$BASE" ]; then
@@ -39,6 +51,13 @@ fi
 export BITSO_BASE_URL="$BASE"
 echo "Servidor: $BASE"
 echo "$BASE" > "$OUT/servidor.txt"
+
+if [ -n "$MODO" ]; then
+  echo
+  echo "Vas a usar tu cuenta REAL de Bitso, solo con llamadas GET (no mueve dinero)."
+  echo "La llave tiene que tener SOLO \"Ver saldos\" y \"Ver información de la cuenta\"."
+  echo "Cada script te va a preguntar otra vez antes de llamar a Bitso."
+fi
 
 # Borra un resultado si por error contiene la llave o el secreto.
 revisar_fuga() {
@@ -57,7 +76,7 @@ pedir_llave() {
   etiqueta="$1"; permisos="$2"
   echo
   echo "== Llave \"$etiqueta\" ($permisos) =="
-  printf "Pega la API key (no se verá; Enter vacío para saltar esta llave): "
+  printf "Pega la API key (no se verá; Enter vacío para saltar): "
   read -rs BITSO_API_KEY; echo
   if [ -z "$BITSO_API_KEY" ]; then
     echo "  Saltada."
@@ -87,47 +106,21 @@ correr() {
   echo "  -> $(basename "$salida") (terminó con código $estado)"
 }
 
-# Prueba 1 y 2: una llave por permiso. Las de saldos, cuenta y órdenes también corren
-# la prueba de historial.
-for par in \
-  "saldos|solo Ver saldos" \
-  "cuenta|solo Ver información de la cuenta" \
-  "ordenes|solo Hacer órdenes" \
-  "retiros|solo Hacer retiros" \
-  "seguridad|solo Acciones de seguridad"; do
-  etiqueta="${par%%|*}"; permisos="${par#*|}"
-  if pedir_llave "$etiqueta" "$permisos"; then
-    export BITSO_ETIQUETA="$etiqueta"
-    echo "  Detectando permisos..."
-    correr "$OUT/permisos-llave-$etiqueta.txt" "$SCRIPTS/detectar-permisos.mjs"
-    case "$etiqueta" in
-      saldos|cuenta|ordenes)
-        echo "  Probando lecturas de historial..."
-        correr "$OUT/historial-$etiqueta.txt" "$SCRIPTS/probar-permisos.mjs"
-        ;;
-    esac
-    if [ "$etiqueta" = "ordenes" ]; then
-      echo "  Probando cotizaciones sin convertir (tarda unos 35 segundos)..."
-      correr "$OUT/cotizaciones-sin-convertir.txt" "$SCRIPTS/probar-cotizaciones.mjs"
-      echo
-      echo "  Siguiente: una conversión de 10 pesos de prueba a BTC en el sandbox."
-      echo "  Es dinero de prueba, pero sí convierte. Sirve para ver estados y la doble ejecución."
-      printf "  ¿La hago? Escribe si para hacerla, o Enter para saltarla: "
-      read -r SI
-      if [ "$SI" = "si" ] || [ "$SI" = "sí" ]; then
-        correr "$OUT/cotizaciones-con-conversion.txt" "$SCRIPTS/probar-cotizaciones.mjs" --ejecutar
-      else
-        echo "  Saltada."
-      fi
-    fi
-    olvidar_llave
-  fi
-done
+# Pruebas 0.2 y 0.3: una sola llave, la de lectura.
+etiqueta="lectura"
+if pedir_llave "$etiqueta" "solo Ver saldos y Ver información de la cuenta"; then
+  export BITSO_ETIQUETA="$etiqueta"
+  echo "  Detectando permisos..."
+  correr "$OUT/permisos-llave-$etiqueta.txt" "$SCRIPTS/detectar-permisos.mjs" $MODO
+  echo "  Probando lecturas de historial..."
+  correr "$OUT/historial-$etiqueta.txt" "$SCRIPTS/probar-permisos.mjs" $MODO
+  olvidar_llave
+fi
 
 olvidar_llave
 echo
 echo "Listo. Resultados en: $OUT"
 ls -1 "$OUT"
 echo
-echo "Ábrelos y revisa que solo tengan rutas, estados, códigos y tiempos."
-echo "Después mándale esos archivos a Claude y borra las llaves de prueba en el sandbox."
+echo "Ábrelos y revisa que solo tengan métodos, rutas, estados HTTP y códigos."
+echo "Después mándale esos archivos a Claude. Si no vas a usar esa llave para la prueba 1.7, bórrala en Bitso."
