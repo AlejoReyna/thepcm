@@ -28,9 +28,7 @@ describe("config", () => {
   it("no deja apuntar el sandbox a producción ni a otro host", () => {
     expect(() => parseConfig({ baseUrl: "https://api.bitso.com" }, "t")).toThrow(ConfigError);
     expect(() => parseConfig({ baseUrl: "https://evil.example" }, "t")).toThrow(ConfigError);
-    expect(() => parseConfig({ baseUrl: "http://api-stage.bitso.com" }, "t")).toThrow(
-      ConfigError,
-    );
+    expect(() => parseConfig({ baseUrl: "http://api-stage.bitso.com" }, "t")).toThrow(ConfigError);
   });
   it("producción solo con environment explícito y https", () => {
     const c = parseConfig({ environment: "production" }, "t");
