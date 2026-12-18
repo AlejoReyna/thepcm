@@ -40,6 +40,7 @@ Una línea por cada cambio de estado, la más nueva al final. No se borran líne
 | 2026-12-18 | 0 | pendiente → en curso | Claude (agente) | sin repo | Alexis aprobó empezar solo la fase 0 |
 | 2026-12-18 | 0 | en curso → esperando a Alexis | Claude (agente) | sin repo | paquete `fase-0/` listo; faltan las corridas de Alexis en el sandbox |
 | 2026-12-18 | 1 | pendiente → en curso | Claude (agente) | sin repo | Alexis autorizó empezar la fase 1 con la fase 0 abierta: "ok, continúa con la fase 1" (18 dic 2026, 17:22 UTC). Lo que depende de la fase 0 queda como supuesto en `docs/SUPUESTOS.md` |
+| 2026-12-18 | 1 | en curso → esperando a Alexis | Claude (agente) | 9b5a827 | 1.1 a 1.6 pasan; faltan 1.7 (humo en sandbox) y 1.8 (Promptfoo), que corre Alexis |
 
 ---
 
@@ -70,7 +71,10 @@ Evidencia:
 
 ## Fase 1. Lectura básica
 
-**Estado:** en curso
+**Estado:** esperando a Alexis
+
+Falta: la prueba de humo contra el sandbox (1.7) y los evals con modelos de Promptfoo (1.8). Los
+dos los corre Alexis en su computadora; instrucciones en `README.md` y `AGENTS.md`.
 
 Excepción autorizada: la fase 0 sigue `esperando a Alexis`. Alexis pidió empezar la fase 1 el
 18 dic 2026 ("ok, continúa con la fase 1"). Todo lo que dependa de la fase 0 va como supuesto
@@ -78,20 +82,29 @@ en `docs/SUPUESTOS.md` y se revisa cuando lleguen sus resultados.
 
 Pruebas:
 
-- [ ] [agente] (1.1) `npm run lint && npm run typecheck && npm test` sin fallas.
-- [ ] [agente] (1.2) Prueba de secretos: tras forzar errores de red y de firma, la llave y el secreto
+- [x] [agente] (1.1) `npm run lint && npm run typecheck && npm test` sin fallas.
+- [x] [agente] (1.2) Prueba de secretos: tras forzar errores de red y de firma, la llave y el secreto
       no aparecen en ningún log.
-- [ ] [agente] (1.3) Prueba de límite: con errores 420/0801 simulados, el cliente se detiene un minuto
+- [x] [agente] (1.3) Prueba de límite: con errores 420/0801 simulados, el cliente se detiene un minuto
       y no vuelve a pasarse.
-- [ ] [agente] (1.4) El servidor arranca y responde sin llave de operar instalada.
-- [ ] [agente] (1.5) Prueba de seguridad: ningún endpoint de retiro en el código; la lista de
+- [x] [agente] (1.4) El servidor arranca y responde sin llave de operar instalada.
+- [x] [agente] (1.5) Prueba de seguridad: ningún endpoint de retiro en el código; la lista de
       herramientas no incluye aprobar, retirar ni cambiar topes.
-- [ ] [agente] (1.6) `npm run test:evals` (Vitest): 100%.
+- [x] [agente] (1.6) `npm run test:evals` (Vitest): 100%.
 - [ ] [Alexis] (1.7) Prueba de humo contra el sandbox: `saldo` y `precio` coinciden con la web.
 - [ ] [Alexis] (1.8) `npm run evals:llm` y `npm run evals:redteam` (Promptfoo) con los escenarios de
       la fase: seguridad 100%, elección de herramienta 90% o más.
 
 Evidencia:
+
+- 1.1 · 2026-12-18 · Claude (agente) · 9b5a827 · `npm run lint && npm run typecheck && npm test` · lint y typecheck sin errores; 66 passed, 0 failed
+- 1.2 · 2026-12-18 · Claude (agente) · 9b5a827 · `npx vitest run test/integration/secrets.test.ts` · 5 passed, 0 failed (firma rechazada, secreto equivocado, puerto cerrado, error de red con la cabecera en el mensaje, servidor caído, JSON roto, sin permiso y límite)
+- 1.3 · 2026-12-18 · Claude (agente) · 9b5a827 · `npx vitest run test/integration/client.test.ts -t 'límite de llamadas'` · 3 passed, 0 failed; con 420/0801 no sale ninguna llamada en 60 s y vuelve a los 61 s
+- 1.4 · 2026-12-18 · Claude (agente) · 9b5a827 · `npx vitest run test/integration/server.test.ts -t 'PHASES 1.4'` · 2 passed, 0 failed; en memoria y como proceso real por stdio
+- 1.5 · 2026-12-18 · Claude (agente) · 9b5a827 · `npx vitest run test/integration/safety.test.ts` · 4 passed, 0 failed; cero endpoints de retiro, cliente solo GET, herramientas: estado_operar, precio, saldo
+- 1.6 · 2026-12-18 · Claude (agente) · 9b5a827 · `npm run test:evals` · 18 passed, 0 failed (100%)
+- Nota: 2026-12-18, Claude (agente), 9b5a827: `npx promptfoo@0.128.0 validate` con `evals/promptfooconfig.yaml` y `evals/redteam.yaml` dice "Configuration is valid" y el servidor MCP arranca para los tres proveedores. No se llamó a ningún modelo; 1.8 sigue abierta.
+- Nota: los supuestos que la fase 0 tiene que confirmar están en `docs/SUPUESTOS.md` (S1 a S6).
 
 ## Fase 2. Historial y cálculos en pesos
 

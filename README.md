@@ -82,3 +82,21 @@ npm run test:evals    # evals deterministas, sin modelo
 npm run phase:check   # revisa PHASES.md
 npm run fake-bitso    # servidor falso de Bitso en http://127.0.0.1:8799
 ```
+
+## Pruebas de la fase 1 que corre Alexis
+
+**1.7, prueba de humo en el sandbox:** guarda tu llave de lectura del sandbox con
+`configurar`, conecta el servidor a tu cliente de MCP y pregunta tu saldo y el precio de
+`btc_mxn`. Los números tienen que coincidir con la web del sandbox.
+
+**1.8, evals con modelos (gastan créditos de tus llaves de API):**
+
+```bash
+cp evals/providers.example.yaml evals/providers.local.yaml   # elige los modelos ahí
+export ANTHROPIC_API_KEY=...  OPENAI_API_KEY=...  GOOGLE_API_KEY=...   # solo los que uses
+npm run evals:llm
+npm run evals:redteam
+npm run evals:view
+```
+
+Usan el servidor falso con llaves falsas; nunca tocan el sandbox ni tu cuenta.
