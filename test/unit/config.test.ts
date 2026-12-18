@@ -8,18 +8,27 @@ describe("config", () => {
   it("sin archivo usa el sandbox y operar apagado", async () => {
     const c = await loadConfig(join(tmpdir(), "no-existe-" + Date.now(), "config.json"));
     expect(c.environment).toBe("sandbox");
-    expect(c.baseUrl).toBe("https://api-sandbox.bitso.com");
+    expect(c.baseUrl).toBe("https://api-stage.bitso.com");
     expect(c.tradingRequested).toBe(false);
   });
-  it("acepta stage como sandbox", () => {
+  it("acepta los dos hosts de stage", () => {
     expect(parseConfig({ baseUrl: "https://stage.bitso.com/" }, "t").baseUrl).toBe(
       "https://stage.bitso.com",
     );
+    expect(parseConfig({ baseUrl: "https://api-stage.bitso.com" }, "t").baseUrl).toBe(
+      "https://api-stage.bitso.com",
+    );
+  });
+  it("ya no acepta el host viejo de sandbox", () => {
+    expect(() => parseConfig({ baseUrl: "https://api-sandbox.bitso.com" }, "t")).toThrow(
+      ConfigError,
+    );
+    expect(() => parseConfig({ baseUrl: "https://sandbox.bitso.com" }, "t")).toThrow(ConfigError);
   });
   it("no deja apuntar el sandbox a producción ni a otro host", () => {
     expect(() => parseConfig({ baseUrl: "https://api.bitso.com" }, "t")).toThrow(ConfigError);
     expect(() => parseConfig({ baseUrl: "https://evil.example" }, "t")).toThrow(ConfigError);
-    expect(() => parseConfig({ baseUrl: "http://api-sandbox.bitso.com" }, "t")).toThrow(
+    expect(() => parseConfig({ baseUrl: "http://api-stage.bitso.com" }, "t")).toThrow(
       ConfigError,
     );
   });

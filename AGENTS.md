@@ -177,7 +177,10 @@ alguna de estas reglas, no lo hagas: detente y explica por qué en tu respuesta.
    repo, en archivos de configuración, en logs, en mensajes de error, en el registro de
    propuestas ni en la salida de una herramienta. Lo mismo para el secreto y las cabeceras
    firmadas (`Authorization`).
-7. **Sandbox por defecto.** La URL base por defecto es `https://api-sandbox.bitso.com`.
+7. **Entorno de pruebas por defecto.** La URL base por defecto es `https://api-stage.bitso.com`.
+   Los hosts de prueba aceptados son `api-stage.bitso.com` y `stage.bitso.com` (más 127.0.0.1 y
+   localhost para pruebas). `api-sandbox.bitso.com` responde 301 hacia `api-stage.bitso.com`
+   (evaluador, 18 dic 2026) y ya no se acepta. No agregues otros hosts sin preguntarle a Alexis.
    Producción solo con una opción explícita de la persona en su configuración.
    **Excepción:** Alexis, y solo él, puede correr los scripts de `fase-0/` contra producción
    en modo solo lectura (`--produccion-solo-lectura`: solo GET, una llave con solo Ver saldos y

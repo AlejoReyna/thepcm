@@ -45,8 +45,8 @@ node dist/cli/index.js configurar --quitar
 
 ## Configuración
 
-Por defecto usa el sandbox (`https://api-sandbox.bitso.com`). Si tu cuenta de pruebas está en
-el otro servidor, crea `~/.config/mcp-cripto-mx/config.json`:
+Por defecto usa el entorno de pruebas (`https://api-stage.bitso.com`). Si tu cuenta de pruebas está
+en el otro host de stage, crea `~/.config/mcp-cripto-mx/config.json`:
 
 ```json
 { "environment": "sandbox", "baseUrl": "https://stage.bitso.com" }
@@ -54,9 +54,9 @@ el otro servidor, crea `~/.config/mcp-cripto-mx/config.json`:
 
 Para la prueba de humo 1.7 con tu cuenta real (llave de solo lectura), agrega
 `"environment": "production"` a tu configuración local. El valor por defecto no cambia: sin esa
-línea, el servidor usa el sandbox.
+línea, el servidor usa el entorno de pruebas.
 
-Otra ruta: variable `MCP_CRIPTO_CONFIG`. Si el sandbox rechaza la firma por el nonce, agrega
+Otra ruta: variable `MCP_CRIPTO_CONFIG`. Si el entorno de pruebas rechaza la firma por el nonce, agrega
 `"nonce": "v2"`.
 
 ## Conectarlo a tu cliente de MCP
