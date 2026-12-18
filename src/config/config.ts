@@ -7,7 +7,7 @@ import { APP_ID } from "../meta.js";
 // TODO(verify fase 0): supuesto S1, cuál de los dos hosts de pruebas usa la cuenta. Ver docs/SUPUESTOS.md.
 // api-sandbox.bitso.com responde 301 hacia api-stage.bitso.com (evaluador, 18 dic 2026), por eso no está.
 export const SANDBOX_HOSTS = ["api-stage.bitso.com", "stage.bitso.com"] as const;
-export const PRODUCTION_HOSTS = ["api.bitso.com", "bitso.com"] as const;
+export const PRODUCTION_HOSTS = ["api.bitso.com"] as const;
 export const DEFAULT_SANDBOX_URL = "https://api-stage.bitso.com";
 export const DEFAULT_PRODUCTION_URL = "https://api.bitso.com";
 

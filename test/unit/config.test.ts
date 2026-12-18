@@ -37,6 +37,16 @@ describe("config", () => {
       parseConfig({ environment: "production", baseUrl: "https://stage.bitso.com" }, "t"),
     ).toThrow(ConfigError);
   });
+  it("en producción solo vale https://api.bitso.com, y el mensaje dice lo mismo", () => {
+    expect(
+      parseConfig({ environment: "production", baseUrl: "https://api.bitso.com/" }, "t").baseUrl,
+    ).toBe("https://api.bitso.com");
+    for (const baseUrl of ["https://bitso.com", "http://api.bitso.com", "https://www.bitso.com"]) {
+      expect(() => parseConfig({ environment: "production", baseUrl }, "t"), baseUrl).toThrow(
+        /https:\/\/api\.bitso\.com/,
+      );
+    }
+  });
   it("rechaza claves desconocidas, como una llave en el archivo", () => {
     expect(() => parseConfig({ apiKey: "x" }, "t")).toThrow(ConfigError);
     expect(() => parseConfig({ trading: { enabled: true, autoApprove: true } }, "t")).toThrow(
