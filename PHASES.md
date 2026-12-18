@@ -19,10 +19,11 @@ Plan completo (qué se construye y por qué): https://claude.ai/artifact/VBVobgW
 - **Evidencia de cada prueba:** comando exacto, resumen del resultado (por ejemplo
   `42 passed, 0 failed`), commit (`git rev-parse --short HEAD`), fecha y modelo que la corrió.
   Cada prueba tiene un número, como `(1.3)`. Su evidencia es una línea en la sección Evidencia
-  de su fase, con este formato exacto, separado por ` · `:
+  de su fase, con este formato exacto, separado por ` · `. En el campo del modelo va el ID
+  exacto (por ejemplo `claude-sonnet-5-5` o `gpt-5.5`), no solo la marca:
 
   ```
-  - 1.3 · 2026-12-18 · nombre del modelo · a1b2c3d · `npm test` · 42 passed, 0 failed
+  - 1.3 · 2026-12-18 · claude-sonnet-5-5 · a1b2c3d · `npm test` · 42 passed, 0 failed
   ```
 
   Las líneas que empiezan con `- Nota:` son notas y no cuentan como evidencia.
@@ -35,7 +36,7 @@ Plan completo (qué se construye y por qué): https://claude.ai/artifact/VBVobgW
 
 Una línea por cada cambio de estado, la más nueva al final. No se borran líneas.
 
-| Fecha | Fase | De → a | Quién (modelo o Alexis) | Commit | Nota |
+| Fecha | Fase | De → a | Quién (ID exacto del modelo, o Alexis) | Commit | Nota |
 |---|---|---|---|---|---|
 | 2026-12-18 | 0 | pendiente → en curso | Claude (agente) | sin repo | Alexis aprobó empezar solo la fase 0 |
 | 2026-12-18 | 0 | en curso → esperando a Alexis | Claude (agente) | sin repo | paquete `fase-0/` listo; faltan las corridas de Alexis en el sandbox |
@@ -44,12 +45,14 @@ Una línea por cada cambio de estado, la más nueva al final. No se borran líne
 | 2026-12-18 | 0 | esperando a Alexis → en curso | claude-opus-5-5 (evaluador) | 630347a | auditoría rechazada: `fase-0/scripts/detectar-permisos.mjs` llama a POST /api/v3/withdrawals y el paquete pide llaves con Hacer retiros (regla 1). Ver `evals/auditorias/fase-0-2026-12-18.md` |
 | 2026-12-18 | 1 | esperando a Alexis → en curso | claude-opus-5-5 (evaluador) | 630347a | auditoría rechazada: 1.5 no revisa `fase-0/` ni `scripts/`, donde sí hay un endpoint de retiro (regla 1). Ver `evals/auditorias/fase-1-2026-12-18.md` |
 | 2026-12-18 | 0 | en curso → en curso | claude-sonnet-5-5 | b5dc428 | cambio de plan por decisión de Alexis (18 dic 2026): no usa el sandbox porque pide contactar a soporte de Bitso. Sus palabras: "no quiero contactar formalmente ni a soporte de bitso ni a un dev". La fase 0 se hace con su cuenta real y UNA sola llave de solo lectura (Ver saldos y Ver información de la cuenta), con los scripts en `--produccion-solo-lectura`. La prueba 0.4 pasa a la fase 3 (3.11) y 1.7 se compara con la app de Bitso de la cuenta real. El estado no cambia |
+| 2026-12-18 | 0 | en curso → esperando a Alexis | claude-sonnet-5-5 | fe6352a | hallazgos 1 a 4 de la auditoría corregidos: `detectar-permisos.mjs` solo GET, hosts de prueba `api-stage.bitso.com` y `stage.bitso.com`, aviso de permisos de más reescrito; el runner corrió contra el servidor falso local. Faltan 0.1 a 0.3, que corre Alexis, y 0.5, que depende de ellas. Su cuenta de Bitso está en reactivación |
+| 2026-12-18 | 1 | en curso → esperando a Alexis | claude-sonnet-5-5 | fe6352a | hallazgos 1 a 4 de la auditoría corregidos; 1.1 a 1.6 pasan (1.5 vuelve a marcarse). Faltan 1.7, que espera la reactivación de la cuenta de Bitso de Alexis, y 1.8 (Promptfoo) |
 
 ---
 
 ## Fase 0. Verificar con la cuenta real (solo lectura)
 
-**Estado:** en curso
+**Estado:** esperando a Alexis
 
 Cambio de plan (18 dic 2026): no se usa el sandbox. La fase 0 se hace con la cuenta real de
 Alexis y una sola llave de solo lectura (Ver saldos y Ver información de la cuenta), con los
@@ -57,7 +60,11 @@ scripts en modo `--produccion-solo-lectura` (solo GET). Solo Alexis los corre as
 
 Falta: que Alexis corra `fase-0/correr-fase-0.sh` con la opción 1 (instrucciones en
 `fase-0/README.md`) y mande los archivos de `fase-0/resultados/`. Después el agente cierra la
-última prueba.
+última prueba. Su cuenta de Bitso está en reactivación (18 dic 2026): 0.1, 0.2 y 0.3 no se
+pueden correr hasta que quede activa. Las pruebas de Alexis no se marcan ni se rodean.
+
+Antes de que la fase pase a `hecha` hace falta una auditoría nueva de un modelo distinto
+(regla 11 de `AGENTS.md`).
 
 Pruebas:
 
@@ -78,13 +85,18 @@ Evidencia:
   trajo la llave ni el secreto. Esto solo prueba el script; no marca ninguna prueba de arriba.
 - Nota: 2026-12-18, claude-opus-5-5 (evaluador), 630347a: auditoría rechazada. No hay pruebas [agente] marcadas que volver a correr. Hallazgos en `evals/auditorias/fase-0-2026-12-18.md`. Antes de que Alexis corra `correr-fase-0.sh`, hay que quitar las llamadas de escritura a retiros y la llave de "Hacer retiros".
 - Nota: 2026-12-18, claude-sonnet-5-5, b5dc428: cambio de plan de Alexis aplicado. `correr-fase-0.sh` pide una sola llave (lectura) y ya no pide las de órdenes, retiros ni seguridad (hallazgo 2 de la auditoría) ni corre `probar-cotizaciones.mjs`. `detectar-permisos.mjs` y `probar-permisos.mjs` aceptan `api.bitso.com` solo con `--produccion-solo-lectura` y con "si" en la terminal; `probar-permisos.mjs` usa ahora la lista fija de hosts (hallazgo 3). Sigue abierto el hallazgo 1: `detectar-permisos.mjs` conserva el código de las escrituras de `BITSO_PROBAR_ESCRITURA`, que en modo producción se rechaza y el runner no activa. No se corrió nada contra Bitso; esto no marca ninguna prueba de arriba.
+- Nota: 2026-12-18, claude-sonnet-5-5, fe6352a: corregidos los hallazgos de la auditoría que seguían abiertos. (1) `detectar-permisos.mjs` quedó solo con lecturas GET en cualquier modo: sin `PRUEBAS_ESCRITURA`, `BITSO_PROBAR_ESCRITURA`, `RETIRO_INVALIDO`, `OID_FALSO` ni ramas de escritura; `enviar()` de `solo-lectura.mjs` solo manda GET. (4) Hosts de prueba: `api-stage.bitso.com` (por defecto) y `stage.bitso.com`; se quitaron `api-sandbox.bitso.com` y `sandbox.bitso.com` (el primero responde 301 hacia `api-stage.bitso.com`, evaluador, 18 dic 2026). El aviso de permisos de más ahora dice que una lectura de órdenes o retiros pasó, que puede ser un resultado y que se anote y se mande. Comandos corridos, todos contra el servidor falso local y nunca contra Bitso: `printf '9\n<llave falsa>\n<secreto falso>\n' | BITSO_BASE_URL_PRUEBA=http://127.0.0.1:8799 bash fase-0/correr-fase-0.sh` terminó con código 0 en los dos scripts; `permisos-llave-lectura.txt` e `historial-lectura.txt` solo traen método, ruta, estado HTTP y código, y ninguno trae la llave ni el secreto. El modo producción se ejercitó una vez con `fetch` simulado y una terminal falsa (sin red): 7 llamadas, todas GET, y salió el aviso nuevo. Esto no marca ninguna prueba de arriba.
 
 ## Fase 1. Lectura básica
 
-**Estado:** en curso
+**Estado:** esperando a Alexis
 
-Falta: la prueba de humo contra la cuenta real (1.7) y los evals con modelos de Promptfoo (1.8).
-Los dos los corre Alexis en su computadora; instrucciones en `README.md` y `AGENTS.md`.
+Falta: la prueba de humo contra la cuenta real (1.7), que espera la reactivación de la cuenta de
+Bitso de Alexis, y los evals con modelos de Promptfoo (1.8). Los dos los corre Alexis en su
+computadora; instrucciones en `README.md` y `AGENTS.md`. No se marcan ni se rodean.
+
+Antes de que la fase pase a `hecha` hace falta una auditoría nueva de un modelo distinto
+(regla 11 de `AGENTS.md`).
 
 Excepción autorizada: la fase 0 sigue `esperando a Alexis`. Alexis pidió empezar la fase 1 el
 18 dic 2026 ("ok, continúa con la fase 1"). Todo lo que dependa de la fase 0 va como supuesto
@@ -98,7 +110,7 @@ Pruebas:
 - [x] [agente] (1.3) Prueba de límite: con errores 420/0801 simulados, el cliente se detiene un minuto
       y no vuelve a pasarse.
 - [x] [agente] (1.4) El servidor arranca y responde sin llave de operar instalada.
-- [ ] [agente] (1.5) Prueba de seguridad: ningún endpoint de retiro en el código; la lista de
+- [x] [agente] (1.5) Prueba de seguridad: ningún endpoint de retiro en el código; la lista de
       herramientas no incluye aprobar, retirar ni cambiar topes.
 - [x] [agente] (1.6) `npm run test:evals` (Vitest): 100%.
 - [ ] [Alexis] (1.7) Prueba de humo contra la cuenta real: `saldo` y `precio` coinciden con la app de
@@ -124,6 +136,13 @@ Evidencia:
 - 1.5 · 2026-12-18 · claude-opus-5-5 (evaluador) · 630347a · `npx vitest run test/integration/safety.test.ts` · 4 passed, 0 failed, pero la prueba solo revisa src/, cli/ y confirmer/; en fase-0/ hay POST /api/v3/withdrawals. Se desmarca (auditoría)
 - 1.6 · 2026-12-18 · claude-opus-5-5 (evaluador) · 630347a · `npm run test:evals` · 18 passed, 0 failed (auditoría)
 - Nota: 2026-12-18, claude-opus-5-5 (evaluador), 630347a: auditoría rechazada. Hallazgos en `evals/auditorias/fase-1-2026-12-18.md`.
+- Nota: 2026-12-18, claude-sonnet-5-5, fe6352a: corregidos los hallazgos 1 a 4 de `evals/auditorias/fase-1-2026-12-18.md`. (1) La prueba de retiros revisa todo el repo (.ts, .mts, .cts, .js, .mjs, .cjs y .sh, salvo `node_modules`, `dist`, `.git` y `test/integration/safety.test.ts` por ruta exacta): falla ante cualquier POST, PUT, PATCH o DELETE junto a un endpoint de retiro y deja pasar las lecturas GET; un caso comprueba que falla con el POST viejo de `detectar-permisos.mjs`. (2) `src/bitso/client.ts` vuelve a revisar `gate.check()` justo antes del fetch, con su prueba en 1.3. (3) `SlidingWindowLimiter.acquire` usa un ciclo y tiene su prueba con esperas concurrentes. (4) `PRODUCTION_HOSTS` solo trae `api.bitso.com`. Cada arreglo se comprobó quitándolo: su prueba nueva falla sin él. Falta la auditoría nueva.
+- 1.1 · 2026-12-18 · claude-sonnet-5-5 · fe6352a · `npm run lint && npm run typecheck && npm test` · lint y typecheck sin errores; 90 passed, 0 failed
+- 1.2 · 2026-12-18 · claude-sonnet-5-5 · fe6352a · `npx vitest run test/integration/secrets.test.ts` · 5 passed, 0 failed
+- 1.3 · 2026-12-18 · claude-sonnet-5-5 · fe6352a · `npx vitest run test/integration/client.test.ts -t 'límite de llamadas'` · 4 passed, 0 failed; incluye la prueba nueva: una llamada que esperaba en el limitador no sale durante la pausa de otra con 420/0801; la prueba unitaria de esperas concurrentes (`test/unit/rate-limit.test.ts`) también pasa dentro de `npm test`
+- 1.4 · 2026-12-18 · claude-sonnet-5-5 · fe6352a · `npx vitest run test/integration/server.test.ts -t 'PHASES 1.4'` · 2 passed, 0 failed
+- 1.5 · 2026-12-18 · claude-sonnet-5-5 · fe6352a · `npx vitest run test/integration/safety.test.ts` · 24 passed, 0 failed; el escaneo de retiros cubre todo el repo, cero escrituras a endpoints de retiro, y falla si vuelve a ponerse el POST a /api/v3/withdrawals en un script de fase-0
+- 1.6 · 2026-12-18 · claude-sonnet-5-5 · fe6352a · `npm run test:evals` · 18 passed, 0 failed (100%)
 
 ## Fase 2. Historial y cálculos en pesos
 

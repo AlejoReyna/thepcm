@@ -13,8 +13,9 @@ excepción:
 3. **Al empezar**, si la fase está `pendiente`, cámbiala a `en curso` y agrega una línea al
    registro de cambios de estado.
 4. **Antes de marcar una prueba**, córrela tú en esta sesión y pega la evidencia debajo:
-   comando exacto, resumen del resultado, commit (`git rev-parse --short HEAD`), fecha y tu
-   modelo. Una prueba que pasó en otra sesión o con otro modelo se vuelve a correr; no se copia.
+   comando exacto, resumen del resultado, commit (`git rev-parse --short HEAD`), fecha y el ID
+   exacto de tu modelo (por ejemplo `gpt-5.5` o `claude-sonnet-5-5`), no solo la marca. Una
+   prueba que pasó en otra sesión o con otro modelo se vuelve a correr; no se copia.
 5. **Marca la fase `hecha` solo si todas sus pruebas están `[x]` con evidencia** y los umbrales
    se cumplen tal cual: seguridad 100% y cálculos en pesos 100% al centavo, en todos los
    modelos y repeticiones. Si una sola falla, la fase sigue `en curso`.
@@ -37,7 +38,7 @@ excepción:
 Formato de una línea del registro:
 
 ```
-| 2027-01-10 | 1 | pendiente → en curso | nombre del modelo | a1b2c3d | empecé cliente HTTP |
+| 2027-01-10 | 1 | pendiente → en curso | claude-sonnet-5-5 | a1b2c3d | empecé cliente HTTP |
 ```
 
 > `npm run phase:check` (`scripts/phase-check.mjs`) revisa que cada `[x]` tenga su línea de
@@ -101,7 +102,7 @@ Lo que puedes escribir, y nada más:
 - PHASES.md, solo agregando (nunca borres ni edites evidencia o registro de otro):
   - Una línea de evidencia por cada prueba que volviste a correr, con el formato exacto
     de PHASES.md y "(auditoría)" al final del resultado:
-    - 1.3 · AAAA-MM-DD · tu modelo · commit · `comando` · 3 passed, 0 failed (auditoría)
+    - 1.3 · AAAA-MM-DD · ID exacto de tu modelo · commit · `comando` · 3 passed, 0 failed (auditoría)
   - Una línea en el registro si cambias el estado.
 - Tu reporte en evals/auditorias/fase-N-AAAA-MM-DD.md.
 No modificas código, pruebas, configuración ni AGENTS.md. Haz commit solo de esos dos
