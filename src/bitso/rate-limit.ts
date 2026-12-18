@@ -27,20 +27,24 @@ export class SlidingWindowLimiter {
     }
   }
 
-  /** Espera un poco si hace falta; si la espera sería larga, falla sin llamar a Bitso. */
+  /**
+   * Espera un poco si hace falta; si la espera sería larga, falla sin llamar a Bitso. Después de
+   * esperar vuelve a revisar el cupo: si varias llamadas esperaban, solo entran las que caben.
+   */
   async acquire(): Promise<void> {
-    let now = this.clock.now();
-    this.prune(now);
-    if (this.stamps.length >= this.limit) {
+    for (;;) {
+      const now = this.clock.now();
+      this.prune(now);
+      if (this.stamps.length < this.limit) {
+        this.stamps.push(now);
+        return;
+      }
       const wait = (this.stamps[0] ?? now) + this.windowMs - now;
       if (wait > this.maxWaitMs) {
         throw new BitsoApiError("rate_limited", undefined, undefined, wait);
       }
       await this.clock.sleep(wait);
-      now = this.clock.now();
-      this.prune(now);
     }
-    this.stamps.push(now);
   }
 
   get used(): number {
