@@ -22,6 +22,29 @@ export class FakeClock implements Clock {
   }
 }
 
+/**
+ * Reloj manual con esperas de verdad: `sleep` no avanza el tiempo, se queda esperando hasta que
+ * la prueba llama a `advance`. Sirve para probar llamadas que esperan a la vez.
+ */
+export class ManualClock implements Clock {
+  private timers: { at: number; wake: () => void }[] = [];
+  constructor(public t = 1_766_000_000_000) {}
+  now(): number {
+    return this.t;
+  }
+  sleep(ms: number): Promise<void> {
+    return new Promise((wake) => this.timers.push({ at: this.t + ms, wake }));
+  }
+  /** Avanza el tiempo, despierta las esperas que ya vencieron y deja correr sus continuaciones. */
+  async advance(ms: number): Promise<void> {
+    this.t += ms;
+    const due = this.timers.filter((x) => x.at <= this.t);
+    this.timers = this.timers.filter((x) => x.at > this.t);
+    due.forEach((x) => x.wake());
+    await new Promise((r) => setTimeout(r, 0));
+  }
+}
+
 export function captureLogger(level: "debug" | "info" = "debug") {
   const lines: string[] = [];
   return { logger: new Logger((l) => lines.push(l), level), lines };
