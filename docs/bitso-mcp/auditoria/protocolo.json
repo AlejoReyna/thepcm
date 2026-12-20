@@ -1,0 +1,170 @@
+[
+  {
+    "cwd": "blaze-xyz-bitso-mcp",
+    "version": "1.0.0",
+    "noise": 0,
+    "tools": 6,
+    "withParameters": 0,
+    "withDescription": 0,
+    "results": {
+      "list_withdrawals": "No withdrawals found with the specified criteria.",
+      "get_withdrawal": "Validation error: wid: Required",
+      "list_fundings": "No fundings found with the specified criteria.",
+      "get_withdrawals_by_ids": "Validation error: wids: Required",
+      "get_withdrawals_by_origin_ids": "Validation error: origin_ids: Required",
+      "get_funding": "Validation error: fid: Required"
+    },
+    "calls": [
+      {
+        "method": "GET",
+        "url": "/api/v3/withdrawals?limit=1",
+        "authorization": true,
+        "nonceLength": 13,
+        "fullPath": false,
+        "pathOnly": true
+      },
+      {
+        "method": "GET",
+        "url": "/api/v3/withdrawals",
+        "authorization": true,
+        "nonceLength": 13,
+        "fullPath": true,
+        "pathOnly": true
+      },
+      {
+        "method": "GET",
+        "url": "/api/v3/fundings",
+        "authorization": true,
+        "nonceLength": 13,
+        "fullPath": true,
+        "pathOnly": true
+      }
+    ],
+    "fakeKeyInLog": true,
+    "fakeKeyInStderr": true,
+    "fakeSecretExposed": false
+  },
+  {
+    "cwd": "frahman5-bitso-mcp",
+    "version": "1.0.0",
+    "noise": 0,
+    "tools": 6,
+    "withParameters": 0,
+    "withDescription": 0,
+    "results": {
+      "list_withdrawals": "No withdrawals found with the specified criteria.",
+      "get_withdrawal": "Validation error: wid: Required",
+      "list_fundings": "No fundings found with the specified criteria.",
+      "get_withdrawals_by_ids": "Validation error: wids: Required",
+      "get_withdrawals_by_origin_ids": "Validation error: origin_ids: Required",
+      "get_funding": "Validation error: fid: Required"
+    },
+    "calls": [
+      {
+        "method": "GET",
+        "url": "/api/v3/withdrawals?limit=1",
+        "authorization": false,
+        "nonceLength": 13,
+        "fullPath": false,
+        "pathOnly": true
+      },
+      {
+        "method": "GET",
+        "url": "/api/v3/withdrawals",
+        "authorization": false,
+        "nonceLength": 13,
+        "fullPath": true,
+        "pathOnly": true
+      },
+      {
+        "method": "GET",
+        "url": "/api/v3/fundings",
+        "authorization": false,
+        "nonceLength": 13,
+        "fullPath": true,
+        "pathOnly": true
+      }
+    ],
+    "fakeKeyInLog": true,
+    "fakeKeyInStderr": true,
+    "fakeSecretExposed": false
+  },
+  {
+    "cwd": "codespar-mcp-dev-latam",
+    "version": "0.2.1",
+    "noise": 0,
+    "tools": 20,
+    "withParameters": 15,
+    "withDescription": 20,
+    "results": {
+      "list_withdrawals": "{\n  \"success\": true,\n  \"payload\": []\n}",
+      "get_withdrawal": "{\n  \"success\": true,\n  \"payload\": []\n}",
+      "list_fundings": "{\n  \"success\": true,\n  \"payload\": []\n}",
+      "lookup_order": "{\n  \"success\": true,\n  \"payload\": []\n}",
+      "list_orders": "{\n  \"success\": true,\n  \"payload\": []\n}",
+      "get_balances": "{\n  \"success\": true,\n  \"payload\": []\n}",
+      "get_ticker": "{\n  \"success\": true,\n  \"payload\": []\n}"
+    },
+    "calls": [
+      {
+        "method": "GET",
+        "url": "/v3/withdrawals?method=spei&limit=7",
+        "authorization": true,
+        "nonceLength": 13,
+        "fullPath": true,
+        "pathOnly": false
+      },
+      {
+        "method": "GET",
+        "url": "/v3/withdrawals/w-test",
+        "authorization": true,
+        "nonceLength": 13,
+        "fullPath": true,
+        "pathOnly": true
+      },
+      {
+        "method": "GET",
+        "url": "/v3/fundings?limit=3",
+        "authorization": true,
+        "nonceLength": 13,
+        "fullPath": true,
+        "pathOnly": false
+      },
+      {
+        "method": "GET",
+        "url": "/v3/orders/a,b",
+        "authorization": true,
+        "nonceLength": 13,
+        "fullPath": true,
+        "pathOnly": true
+      },
+      {
+        "method": "GET",
+        "url": "/v3/open_orders?status=completed",
+        "authorization": true,
+        "nonceLength": 13,
+        "fullPath": true,
+        "pathOnly": false
+      },
+      {
+        "method": "GET",
+        "url": "/v3/balance",
+        "authorization": true,
+        "nonceLength": 13,
+        "fullPath": true,
+        "pathOnly": true
+      },
+      {
+        "method": "GET",
+        "url": "/v3/ticker?book=btc_mxn",
+        "authorization": true,
+        "nonceLength": 13,
+        "fullPath": true,
+        "pathOnly": false
+      }
+    ],
+    "fakeKeyInLog": false,
+    "fakeKeyInStderr": false,
+    "fakeSecretExposed": false
+  }
+]

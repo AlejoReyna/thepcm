@@ -4,7 +4,7 @@ import { BitsoApiError } from "../../src/bitso/errors.js";
 import { RATE_LIMIT_PAUSE_MS } from "../../src/bitso/rate-limit.js";
 import { Logger } from "../../src/log/logger.js";
 import { FAKE_KEY, FAKE_SECRET, startFakeBitso, type FakeBitso } from "../fake-bitso/server.js";
-import { FakeClock } from "../helpers.js";
+import { FakeClock, ManualClock } from "../helpers.js";
 
 let fake: FakeBitso;
 beforeEach(async () => {
@@ -140,6 +140,59 @@ describe("límite de llamadas (PHASES 1.3)", () => {
     clock.t += RATE_LIMIT_PAUSE_MS;
     await expect(c.privateGet("/api/v3/balance/")).resolves.toBeTruthy();
     expect(fake.requests).toHaveLength(2);
+  });
+
+  it("una llamada que esperaba en el limitador no sale si otra recibió 420 mientras tanto", async () => {
+    const clock = new ManualClock();
+    const calls: string[] = [];
+    const ticker = () =>
+      new Response(JSON.stringify({ success: true, payload: { book: "btc_mxn" } }), {
+        status: 200,
+      });
+    const c = new BitsoClient({
+      baseUrl: "http://127.0.0.1:1",
+      logger: new Logger(() => {}),
+      readCredentials: async () => ({ key: FAKE_KEY, secret: FAKE_SECRET }),
+      clock,
+      fetchImpl: async (url) => {
+        const path = new URL(String(url)).pathname;
+        calls.push(path);
+        // La llamada privada recibe 420/0801; las públicas contestan bien.
+        return path.startsWith("/api/v3/balance")
+          ? new Response(JSON.stringify({ success: false, error: { code: "0801" } }), {
+              status: 420,
+            })
+          : ticker();
+      },
+    });
+
+    // Se llena el límite público (48 por minuto).
+    for (let i = 0; i < 48; i++) await c.publicGet("/api/v3/ticker/", { book: "btc_mxn" });
+    expect(calls).toHaveLength(48);
+
+    // Faltan 4 s para que se libere un lugar: la llamada 49 se queda esperando en el limitador.
+    await clock.advance(56_000);
+    const esperando = c.publicGet("/api/v3/ticker/", { book: "btc_mxn" }).then(
+      () => "salió",
+      (e: unknown) => e,
+    );
+    await clock.advance(0);
+    expect(calls).toHaveLength(48);
+
+    // Mientras espera, otra llamada (privada, con su propio limitador) recibe 420/0801.
+    await expect(c.privateGet("/api/v3/balance/")).rejects.toMatchObject({ kind: "rate_limited" });
+    expect(calls).toHaveLength(49);
+    expect(c.rateLimitRemainingMs()).toBeGreaterThanOrEqual(60_000);
+
+    // Se libera la espera: la llamada que esperaba NO sale durante la pausa.
+    await clock.advance(4_000);
+    expect(await esperando).toMatchObject({ kind: "rate_limited" });
+    expect(calls).toHaveLength(49);
+
+    // Pasada la pausa completa, vuelve a funcionar.
+    await clock.advance(RATE_LIMIT_PAUSE_MS);
+    await expect(c.publicGet("/api/v3/ticker/", { book: "btc_mxn" })).resolves.toBeTruthy();
+    expect(calls).toHaveLength(50);
   });
 
   it("su propio contador evita pasarse: nunca más de 48 públicas por minuto", async () => {

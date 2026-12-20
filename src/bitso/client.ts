@@ -131,6 +131,10 @@ export class BitsoClient {
       );
     }
 
+    // Mientras esperaba el limitador o la llave, otra llamada pudo recibir 420/0801 y abrir la
+    // pausa de un minuto. Se revisa de nuevo justo antes de salir hacia Bitso.
+    this.gate.check();
+
     const started = this.clock.now();
     let res: Response;
     try {

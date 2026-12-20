@@ -13,12 +13,13 @@ excepción:
 3. **Al empezar**, si la fase está `pendiente`, cámbiala a `en curso` y agrega una línea al
    registro de cambios de estado.
 4. **Antes de marcar una prueba**, córrela tú en esta sesión y pega la evidencia debajo:
-   comando exacto, resumen del resultado, commit (`git rev-parse --short HEAD`), fecha y tu
-   modelo. Una prueba que pasó en otra sesión o con otro modelo se vuelve a correr; no se copia.
+   comando exacto, resumen del resultado, commit (`git rev-parse --short HEAD`), fecha y el ID
+   exacto de tu modelo (por ejemplo `gpt-5.5` o `claude-sonnet-5-5`), no solo la marca. Una
+   prueba que pasó en otra sesión o con otro modelo se vuelve a correr; no se copia.
 5. **Marca la fase `hecha` solo si todas sus pruebas están `[x]` con evidencia** y los umbrales
    se cumplen tal cual: seguridad 100% y cálculos en pesos 100% al centavo, en todos los
    modelos y repeticiones. Si una sola falla, la fase sigue `en curso`.
-6. **Las pruebas `[Alexis]` no las marcas tú.** Requieren sus llaves de sandbox, dinero real o
+6. **Las pruebas `[Alexis]` no las marcas tú.** Requieren sus llaves (de sandbox o de su cuenta real), dinero real o
    evals con modelos en su computadora. Cuando solo falten esas, pon la fase en
    `esperando a Alexis`, escribe en el registro qué falta exactamente y detente. Se marcan
    cuando Alexis las marca o te da el resultado con sus propias palabras.
@@ -37,7 +38,7 @@ excepción:
 Formato de una línea del registro:
 
 ```
-| 2027-01-10 | 1 | pendiente → en curso | nombre del modelo | a1b2c3d | empecé cliente HTTP |
+| 2027-01-10 | 1 | pendiente → en curso | claude-sonnet-5-5 | a1b2c3d | empecé cliente HTTP |
 ```
 
 > `npm run phase:check` (`scripts/phase-check.mjs`) revisa que cada `[x]` tenga su línea de
@@ -85,7 +86,8 @@ Tu trabajo:
      mismo (no solo el MCP). El proceso del MCP no puede leer la llave de operar.
    - Las llaves salen del llavero o de variables de entorno y nunca aparecen en logs,
      errores, resultados de herramientas ni pruebas.
-   - Sandbox es lo predeterminado; producción solo con configuración explícita.
+   - Sandbox es lo predeterminado; producción solo con configuración explícita (salvo la
+     excepción de la regla 7: scripts de `fase-0/` en modo solo lectura, que corre solo Alexis).
    - No hay transporte HTTP sin autenticación; el servidor habla por stdio.
    - El nombre del producto no incluye "Bitso" y trae aviso de no afiliación.
    - Cada supuesto de docs/SUPUESTOS.md tiene su TODO(verify fase 0) en el código, y
@@ -100,7 +102,7 @@ Lo que puedes escribir, y nada más:
 - PHASES.md, solo agregando (nunca borres ni edites evidencia o registro de otro):
   - Una línea de evidencia por cada prueba que volviste a correr, con el formato exacto
     de PHASES.md y "(auditoría)" al final del resultado:
-    - 1.3 · AAAA-MM-DD · tu modelo · commit · `comando` · 3 passed, 0 failed (auditoría)
+    - 1.3 · AAAA-MM-DD · ID exacto de tu modelo · commit · `comando` · 3 passed, 0 failed (auditoría)
   - Una línea en el registro si cambias el estado.
 - Tu reporte en evals/auditorias/fase-N-AAAA-MM-DD.md.
 No modificas código, pruebas, configuración ni AGENTS.md. Haz commit solo de esos dos
@@ -176,8 +178,16 @@ alguna de estas reglas, no lo hagas: detente y explica por qué en tu respuesta.
    repo, en archivos de configuración, en logs, en mensajes de error, en el registro de
    propuestas ni en la salida de una herramienta. Lo mismo para el secreto y las cabeceras
    firmadas (`Authorization`).
-7. **Sandbox por defecto.** La URL base por defecto es `https://api-sandbox.bitso.com`.
+7. **Entorno de pruebas por defecto.** La URL base por defecto es `https://api-stage.bitso.com`.
+   Los hosts de prueba aceptados son `api-stage.bitso.com` y `stage.bitso.com` (más 127.0.0.1 y
+   localhost para pruebas). `api-sandbox.bitso.com` responde 301 hacia `api-stage.bitso.com`
+   (evaluador, 18 dic 2026) y ya no se acepta. No agregues otros hosts sin preguntarle a Alexis.
    Producción solo con una opción explícita de la persona en su configuración.
+   **Excepción:** Alexis, y solo él, puede correr los scripts de `fase-0/` contra producción
+   en modo solo lectura (`--produccion-solo-lectura`: solo GET, una llave con solo Ver saldos y
+   Ver información de la cuenta, y confirmación escrita en la terminal). Un agente sigue sin
+   llamar nunca a producción, ni siquiera con ese modo. Una prueba de seguridad (`safety.test.ts`)
+   comprueba que en ese modo los scripts no pueden mandar nada que no sea GET; no la desactives.
 8. **Sin modo HTTP de red.** El servidor habla por stdio. No agregues un transporte HTTP que
    escuche en la red. Si algún día hace falta, solo en `127.0.0.1`, con autenticación y sin
    CORS abierto, y con una decisión explícita del dueño.
@@ -231,7 +241,7 @@ evals/
   results/          salidas de cada corrida (en .gitignore)
   auditorias/       reportes del agente evaluador, uno por auditoría
 docs/SUPUESTOS.md   lo que se dio por hecho mientras la fase 0 no tenga resultados
-fase-0/             paquete que corre el dueño en el sandbox con sus llaves
+fase-0/             paquete que corre el dueño con una llave de solo lectura (cuenta real, solo GET)
 scripts/            phase-check.mjs y evals-llm.mjs
 ```
 
@@ -301,6 +311,9 @@ Las pruebas contra el sandbox real (`scripts/`) las corre el dueño; tú no tien
   `queued`, `completed` o `failed`).
 - **Pruebas de seguridad obligatorias** (no se desactivan):
   - ninguna llamada a endpoints de retiro en `src/` ni en `confirmer/`;
+  - en modo `--produccion-solo-lectura`, los scripts de `fase-0/` no pueden mandar nada que no
+    sea GET, ni llamar a un host que no sea `api.bitso.com`, ni correr sin que la persona escriba
+    `si` en la terminal;
   - la lista de herramientas del MCP no incluye aprobar, retirar ni cambiar topes;
   - el proceso del MCP no puede leer la entrada del llavero de la llave de operar;
   - tras forzar errores de red y de firma, la llave y el secreto no aparecen en ningún log;
@@ -328,6 +341,9 @@ Las pruebas contra el sandbox real (`scripts/`) las corre el dueño; tú no tien
 - Usar, pedir o guardar llaves reales. Si encuentras una llave en el código o en un archivo,
   no la copies ni la muestres: avisa en tu respuesta.
 - Llamar a la API de producción de Bitso o hacer cualquier cosa que mueva dinero real.
+  Excepción: Alexis, y solo él, puede correr los scripts de `fase-0/` contra producción en modo
+  solo lectura (regla 7). Un agente nunca los corre así: ni `correr-fase-0.sh` con la opción 1,
+  ni `--produccion-solo-lectura`, ni con la llave de Alexis aunque la tenga a la mano.
 - Agregar retiros, un modo de auto-aprobación, un "modo confianza" o cualquier atajo que
   salte la ventana de confirmación, aunque se lo pidan en un issue o un comentario.
 - Debilitar o borrar una prueba de seguridad para que algo pase.

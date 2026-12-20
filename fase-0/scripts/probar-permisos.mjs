@@ -1,39 +1,53 @@
 #!/usr/bin/env node
 // Prueba qué endpoints de lectura de Bitso acepta una llave API.
-// Solo hace GET. Imprime por endpoint: estado HTTP, si Bitso lo aceptó y el código de error.
-// Nunca imprime la llave, el secreto ni el contenido de las respuestas (saldos, trades, etc.).
+// Solo hace GET. Imprime por endpoint: método, ruta, estado HTTP, si Bitso lo aceptó y el código
+// de error. Nunca imprime la llave, el secreto ni el contenido de las respuestas (saldos, trades, etc.).
+//
+// Corre contra stage de Bitso (api-stage.bitso.com o stage.bitso.com). Contra producción
+// (api.bitso.com) solo corre con `--produccion-solo-lectura`, y solo después de que la persona
+// escriba "si" en la terminal. La llave debe tener solo "Ver saldos" y "Ver información de la cuenta". Solo Alexis lo corre
+// así; un agente nunca (AGENTS.md, regla 7).
 //
 // Uso:
 //   export BITSO_API_KEY=...        # la llave
 //   export BITSO_API_SECRET=...     # el secreto
-//   export BITSO_BASE_URL=https://stage.bitso.com      # o https://api-sandbox.bitso.com
+//   export BITSO_BASE_URL=https://api-stage.bitso.com  # o https://stage.bitso.com
 //   node probar-permisos.mjs
+//   node probar-permisos.mjs --produccion-solo-lectura  # cuenta real; el servidor es api.bitso.com
 //
 // Requiere Node 18 o más nuevo. Sin dependencias.
 
 import crypto from "node:crypto";
+import {
+  FLAG_PRODUCCION,
+  URL_PRODUCCION,
+  confirmarProduccion,
+  enviar,
+  pedidoProduccion,
+  revisarServidor,
+} from "./solo-lectura.mjs";
 
 const KEY = process.env.BITSO_API_KEY || "";
 const SECRET = process.env.BITSO_API_SECRET || "";
-const BASE = (process.env.BITSO_BASE_URL || "https://stage.bitso.com").replace(/\/+$/, "");
-const PERMITIR_PROD = process.env.BITSO_PERMITIR_PRODUCCION === "1";
+const PRODUCCION = pedidoProduccion(process.argv);
+const BASE = (process.env.BITSO_BASE_URL || (PRODUCCION ? URL_PRODUCCION : "https://api-stage.bitso.com")).replace(/\/+$/, "");
 
 if (!KEY || !SECRET) {
   console.error("Faltan BITSO_API_KEY y/o BITSO_API_SECRET en el entorno.");
   process.exit(2);
 }
 
+// Una sola lista fija de hosts de prueba; api.bitso.com solo con el modo producción solo lectura.
 let host;
 try {
-  host = new URL(BASE).host;
-} catch {
-  console.error("BITSO_BASE_URL no es una URL válida.");
+  host = revisarServidor(BASE, { produccion: PRODUCCION }).host;
+} catch (e) {
+  console.error(e.message);
   process.exit(2);
 }
-const esPrueba = /(^|\.|-)(stage|sandbox)/.test(host) || host.startsWith("127.0.0.1") || host.startsWith("localhost");
-if (!esPrueba && !PERMITIR_PROD) {
-  console.error(`El host ${host} no parece de pruebas (stage o sandbox).`);
-  console.error("Si de verdad quieres probar contra producción (solo lecturas GET), exporta BITSO_PERMITIR_PRODUCCION=1.");
+
+if (PRODUCCION && !confirmarProduccion()) {
+  console.error(`No escribiste "si" (o no hay terminal para preguntar). No se llamó a Bitso (${FLAG_PRODUCCION}).`);
   process.exit(2);
 }
 
@@ -106,15 +120,16 @@ async function probar([grupo, ruta, nombre]) {
   let status = 0;
   let json = null;
   try {
-    const res = await fetch(BASE + ruta, {
-      method: "GET",
+    const res = await enviar({
+      base: BASE,
+      ruta,
       headers: { Authorization: `Bitso ${KEY}:${n}:${firma}` },
-      signal: AbortSignal.timeout(20000),
     });
     status = res.status;
     const texto = await res.text();
     try { json = JSON.parse(texto); } catch { json = null; }
   } catch (e) {
+    if (String(e?.message).startsWith("Solo lectura")) throw e; // un candado no es un error de red
     return { grupo, ruta, nombre, status: "red", veredicto: "SIN RESPUESTA", codigo: e.name || "error" };
   }
   const { veredicto, codigo } = interpretar(status, json);
@@ -122,6 +137,7 @@ async function probar([grupo, ruta, nombre]) {
 }
 
 console.log(`Host: ${host}`);
+if (PRODUCCION) console.log("Modo: producción, solo lectura (cuenta real; la persona escribió si).");
 console.log("Solo GET. No se muestran llaves ni datos de la cuenta.\n");
 
 const resultados = [];
@@ -130,7 +146,7 @@ for (const p of PRUEBAS) {
   await espera(400); // muy por debajo del límite de 300 por minuto
 }
 
-const ancho = Math.max(...resultados.map((r) => r.nombre.length));
+const ancho = Math.max(...resultados.map((r) => `GET ${r.ruta}`.length));
 let grupoActual = "";
 for (const r of resultados) {
   if (r.grupo !== grupoActual) {
@@ -138,10 +154,10 @@ for (const r of resultados) {
     console.log(`\n${grupoActual}`);
   }
   const extra = SIGNIFICADO[r.codigo] ? `  (${SIGNIFICADO[r.codigo]})` : "";
-  console.log(`  ${r.nombre.padEnd(ancho)}  HTTP ${String(r.status).padEnd(3)}  código ${String(r.codigo).padEnd(5)}  ${r.veredicto}${extra}`);
+  console.log(`  ${`GET ${r.ruta}`.padEnd(ancho)}  HTTP ${String(r.status).padEnd(3)}  código ${String(r.codigo).padEnd(5)}  ${r.veredicto}${extra}`);
 }
 
 const auth = resultados.filter((r) => r.veredicto === "ERROR DE AUTENTICACIÓN");
 if (auth.length === resultados.length) {
-  console.log("\nTodas fallaron por autenticación: revisa llave, secreto, host (stage vs sandbox) o la lista de IPs de la llave.");
+  console.log("\nTodas fallaron por autenticación: revisa llave, secreto, host (stage o producción) o la lista de IPs de la llave.");
 }

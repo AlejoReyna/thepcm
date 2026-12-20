@@ -27,7 +27,7 @@ const NAMES: Record<(typeof FIELDS)[number], string> = {
 
 export async function precio(ctx: ToolContext, args: { libro: string }): Promise<ToolResult> {
   try {
-    // TODO(verify fase 0): supuesto S3, el ticker es público. Ver docs/SUPUESTOS.md.
+    // Supuesto S3, confirmado en stage por el evaluador (18 dic 2026): el ticker es público. Ver docs/SUPUESTOS.md.
     const payload = await ctx.client.publicGet<Record<string, unknown>>("/api/v3/ticker/", {
       book: args.libro,
     });
